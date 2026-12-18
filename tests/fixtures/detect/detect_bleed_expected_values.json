@@ -1,0 +1,266 @@
+{
+ "dpi": 300,
+ "px_per_mm": 11.811,
+ "mm_per_px": 0.08467,
+ "margin_mm": 12.0,
+ "image_px": [
+  4122,
+  2941
+ ],
+ "coordinates": "mm in the panel frame: (0,0) is the cut line top-left corner, which sits at (12,12) mm in the image; strokes are centred on their nominal line",
+ "cut_outline": {
+  "shape": "rounded rectangle",
+  "width": 325.0,
+  "height": 225.0,
+  "corner_R": 10.0
+ },
+ "dash_pattern_mm": {
+  "dash": 2.0,
+  "gap": 1.0
+ },
+ "dot_pattern_mm": {
+  "diameter": 0.4,
+  "pitch": 1.2
+ },
+ "files": {
+  "detect_bleed_01_solid_panel_solid_bleed_300dpi.png": {
+   "panel_style": "filled black panel",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "solid",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ]
+  },
+  "detect_bleed_02_solid_panel_dashed_bleed_300dpi.png": {
+   "panel_style": "filled black panel",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "dashed",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ]
+  },
+  "detect_bleed_03_solid_panel_dotted_bleed_300dpi.png": {
+   "panel_style": "filled black panel",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "dotted",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ]
+  },
+  "detect_bleed_04_line_panel_solid_bleed_300dpi.png": {
+   "panel_style": "cut line only, solid 0.5 mm stroke",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "solid",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ]
+  },
+  "detect_bleed_05_line_panel_dashed_bleed_300dpi.png": {
+   "panel_style": "cut line only, solid 0.5 mm stroke",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "dashed",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ]
+  },
+  "detect_bleed_06_line_panel_dotted_bleed_300dpi.png": {
+   "panel_style": "cut line only, solid 0.5 mm stroke",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "dotted",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ]
+  },
+  "detect_bleed_07_solid_panel_dashed_safe_inside_300dpi.png": {
+   "panel_style": "filled black panel",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "safe-zone line (inside)",
+     "offset_mm": -5,
+     "x": 5,
+     "y": 5,
+     "width": 315.0,
+     "height": 215.0,
+     "corner_R": 5.0,
+     "style": "dashed",
+     "stroke_mm": 0.25,
+     "colour": "white"
+    }
+   ]
+  },
+  "detect_bleed_08_line_panel_dashed_bleed_and_safe_300dpi.png": {
+   "panel_style": "cut line only, solid 0.5 mm stroke",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "dashed",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    },
+    {
+     "role": "safe-zone line (inside)",
+     "offset_mm": -5,
+     "x": 5,
+     "y": 5,
+     "width": 315.0,
+     "height": 215.0,
+     "corner_R": 5.0,
+     "style": "dashed",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ]
+  },
+  "detect_bleed_09_line_panel_only_300dpi.png": {
+   "panel_style": "cut line only, solid 0.5 mm stroke",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": []
+  },
+  "detect_bleed_10_dashed_cut_line_solid_bleed_300dpi.png": {
+   "panel_style": "cut line only, dashed 0.5 mm stroke",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "solid",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ]
+  }
+ }
+}

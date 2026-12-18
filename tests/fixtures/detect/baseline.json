@@ -1,0 +1,861 @@
+{
+  "detect_all_in_one_250dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.02,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "circle Ø2.5",
+        "place": 0.01,
+        "size": 0.2,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø3",
+        "place": 0.05,
+        "size": 0.3,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø4",
+        "place": 0.01,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø5",
+        "place": 0.01,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø6",
+        "place": 0.01,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø8",
+        "place": 0.01,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø10",
+        "place": 0.07,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø12",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø16",
+        "place": 0.04,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø20",
+        "place": 0.01,
+        "size": 0.3,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø24",
+        "place": 0.02,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30",
+        "place": 0.0,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30",
+        "place": 0.03,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30",
+        "place": 0.03,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø24",
+        "place": 0.03,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø24",
+        "place": 0.05,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "ellipse 30×28 near-round",
+        "place": 0.03,
+        "size": 0.0,
+        "status": "not picked"
+      },
+      {
+        "name": "ellipse 30×20",
+        "place": 0.03,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "ellipse 36×14",
+        "place": 0.04,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "ellipse 16×34 vertical",
+        "place": 0.04,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "ellipse 6×3 small",
+        "place": 0.02,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "rect 3×3 r0 minimum",
+        "place": 0.02,
+        "size": 0.2,
+        "status": "ok"
+      },
+      {
+        "name": "rect 10×10 r0 square",
+        "place": 0.06,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "rect 30×20 r0",
+        "place": 0.02,
+        "size": 3.6,
+        "status": "ok"
+      },
+      {
+        "name": "rect 40×8 r0 slot",
+        "place": 0.04,
+        "size": 0.2,
+        "status": "ok"
+      },
+      {
+        "name": "rect 30×20 r1",
+        "place": 0.06,
+        "size": 2.6,
+        "status": "ok"
+      },
+      {
+        "name": "rect 30×20 r3",
+        "place": 0.01,
+        "size": 0.6,
+        "status": "ok"
+      },
+      {
+        "name": "rect 30×20 r5",
+        "place": 0.05,
+        "size": 1.4,
+        "status": "ok"
+      },
+      {
+        "name": "rect 30×20 r8",
+        "place": 0.01,
+        "size": 4.4,
+        "status": "ok"
+      },
+      {
+        "name": "rect 40×12 r6 stadium",
+        "place": 0.07,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "rect 4×2.5 r1 small",
+        "place": 0.06,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "polygon 3c 0r triangle",
+        "place": 0.02,
+        "size": 0.02,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 4c 0r diamond",
+        "place": 0.02,
+        "size": 0.07,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 5c 0r pentagon",
+        "place": 0.02,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 6c 0r hexagon",
+        "place": 0.02,
+        "size": 0.08,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 0r octagon",
+        "place": 0.0,
+        "size": null,
+        "status": "WRONG KIND"
+      },
+      {
+        "name": "polygon 10c 0r star",
+        "place": 0.02,
+        "size": 0.06,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 6c 0r L",
+        "place": 0.05,
+        "size": 0.09,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 0r U",
+        "place": 0.06,
+        "size": 0.1,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 12c 0r cross",
+        "place": 0.05,
+        "size": 0.12,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 0r T",
+        "place": 0.07,
+        "size": 0.09,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 0r step",
+        "place": 0.11,
+        "size": 0.14,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 6c 1r L",
+        "place": 0.05,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 2r U",
+        "place": 0.05,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 12c 4r cross",
+        "place": 0.06,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 2r T",
+        "place": 0.05,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 2r step",
+        "place": 0.07,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 10c 5r star",
+        "place": 0.02,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 6c 6r L",
+        "place": 0.07,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 8r U",
+        "place": 0.06,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 12c 12r cross",
+        "place": 0.05,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 8r T",
+        "place": 0.06,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 8c 8r step",
+        "place": 0.06,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon 10c 10r star",
+        "place": 0.26,
+        "size": null,
+        "status": "not picked"
+      },
+      {
+        "name": "polygon keyhole",
+        "place": 1.05,
+        "size": 0.0,
+        "status": "not picked"
+      },
+      {
+        "name": "circle Ø20 top-left tab",
+        "place": 0.03,
+        "size": 0.3,
+        "status": "ok"
+      },
+      {
+        "name": "rect 50×20 r10 top-right tab, stadium",
+        "place": 0.05,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "ellipse 60×22 bottom-left tab",
+        "place": 0.04,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "rect 70×24 r4 bottom-right tab",
+        "place": 0.06,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø2.6 near minimum",
+        "place": 0.01,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "rect 2.5×2.5 r0",
+        "place": 0.03,
+        "size": 0.3,
+        "status": "ok"
+      },
+      {
+        "name": "rect 8×4 r2",
+        "place": 0.03,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "rect 70×30 r12",
+        "place": 0.03,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "rect 60×30 r0",
+        "place": 0.02,
+        "size": 0.2,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø40",
+        "place": 0.06,
+        "size": 0.0,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_01_solid_panel_solid_bleed_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.05,
+        "size": 7.9,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_02_solid_panel_dashed_bleed_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.05,
+        "size": 0.4,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_03_solid_panel_dotted_bleed_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.05,
+        "size": 0.3,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_04_line_panel_solid_bleed_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.05,
+        "size": 8.2,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_05_line_panel_dashed_bleed_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.05,
+        "size": 1.5,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_06_line_panel_dotted_bleed_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.05,
+        "size": 1.5,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_07_solid_panel_dashed_safe_inside_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.05,
+        "size": 0.3,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_08_line_panel_dashed_bleed_and_safe_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.05,
+        "size": 1.5,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_09_line_panel_only_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.05,
+        "size": 1.5,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_bleed_10_dashed_cut_line_solid_bleed_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.04,
+        "size": 5.9,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_cutmarks_11_solid_panel_crop_marks_250dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.03,
+        "size": 0.1,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_cutmarks_12_solid_panel_solid_bleed_crop_marks_250dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.03,
+        "size": 7.8,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_cutmarks_13_line_panel_crop_marks_250dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.03,
+        "size": 1.4,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_cutmarks_14_line_panel_dashed_bleed_crop_marks_250dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.03,
+        "size": 1.5,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_cutmarks_15_solid_panel_double_crop_marks_registration_250dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.03,
+        "size": 0.1,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_cutmarks_16_line_panel_double_crop_marks_registration_250dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.03,
+        "size": 8.2,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_outline_R0mm_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_outline_R10mm_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_outline_R1mm_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.0,
+        "size": 0.1,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_outline_R25mm_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_outline_R3_1mm_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_outline_R50mm_300dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_panel_artwork.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.03,
+        "size": 0.41,
+        "status": "not picked"
+      },
+      {
+        "name": "circle Ø25.65",
+        "place": 0.08,
+        "size": 0.15,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø31",
+        "place": 0.07,
+        "size": 0.3,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.95",
+        "place": 0.02,
+        "size": 0.25,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø31",
+        "place": 0.02,
+        "size": 0.3,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.9",
+        "place": 0.06,
+        "size": 0.2,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø23.9",
+        "place": 0.04,
+        "size": 0.6,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø22.95",
+        "place": 0.04,
+        "size": 0.35,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.2",
+        "place": 0.07,
+        "size": 0.5,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.95",
+        "place": 0.04,
+        "size": 0.25,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.95",
+        "place": 0.06,
+        "size": 0.25,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø31.1",
+        "place": 0.13,
+        "size": 0.4,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø29.65",
+        "place": 0.07,
+        "size": 0.35,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_panel_generic.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.02,
+        "size": 0.05,
+        "status": "not picked"
+      },
+      {
+        "name": "circle Ø25.65",
+        "place": 0.03,
+        "size": 0.05,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø31",
+        "place": 0.02,
+        "size": 0.2,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.95",
+        "place": 0.02,
+        "size": 0.15,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø31",
+        "place": 0.02,
+        "size": 0.2,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.9",
+        "place": 0.03,
+        "size": 0.1,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø23.9",
+        "place": 0.02,
+        "size": 0.4,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø22.95",
+        "place": 0.01,
+        "size": 0.55,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.2",
+        "place": 0.02,
+        "size": 0.6,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.95",
+        "place": 0.02,
+        "size": 0.15,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø30.95",
+        "place": 0.02,
+        "size": 0.15,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø31.1",
+        "place": 0.03,
+        "size": 0.3,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø29.65",
+        "place": 0.02,
+        "size": 1.15,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  }
+}
