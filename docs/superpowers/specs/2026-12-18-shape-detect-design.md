@@ -6,7 +6,7 @@ Artwork Creator's template editor finds a panel's outline and holes on a referen
 (**Detect shapes**, `artwork-creator-app/src/template/detect.rs`). Another project, a new app
 of its own repository, needs the same thing: an image in, vector files (SVG, DXF) out, with
 the shapes that can be read more than one way listed so that the user can choose. The
-detection moves to its own repository, `bzhmaddog/shape-detect`, a Rust crate that both apps
+detection moves to its own repository, `bzhmaddog/shapes-detect`, a Rust crate that both apps
 depend on, so that one detection is improved and measured in one place.
 
 ## Goals
@@ -50,7 +50,7 @@ depend on, so that one detection is improved and measured in one place.
   says `license = "MIT"`; the repository's `LICENSE` stays as the user created it.
 - The repository is public: Artwork Creator's builds and CI fetch it by git tag.
 - Releases are tags `vX.Y.Z` matching `Cargo.toml`'s version. Artwork Creator depends on
-  `shape-detect = { git = "https://github.com/bzhmaddog/shape-detect", tag = "vX.Y.Z" }`.
+  `shape-detect = { git = "https://github.com/bzhmaddog/shapes-detect", tag = "vX.Y.Z" }`.
 - U.S. English in code, comments and docs. No commits, pushes or tags without the user
   asking (the workspace's rule).
 - The repository is cloned in the workspace folder for now

@@ -41,7 +41,7 @@ jobs:
         run: cargo llvm-cov --all-features --locked --lcov --output-path target/lcov.info
       - name: Version
         id: version
-        run: echo "version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "shape-detect") | .version')" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "shapes-detect") | .version')" >> "$GITHUB_OUTPUT"
       - name: Scan
         uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703 # v5
         env:

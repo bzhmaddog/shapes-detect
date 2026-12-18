@@ -4,7 +4,7 @@
 
 use std::process::ExitCode;
 
-use shape_detect::{Placed, Placement, detect, to_dxf, to_svg};
+use shapes_detect::{Placed, Placement, detect, to_dxf, to_svg};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();

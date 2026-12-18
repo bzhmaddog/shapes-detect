@@ -590,7 +590,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "shape-detect"
+name = "shapes-detect"
 version = "0.1.0"
 dependencies = [
  "dxf",

@@ -1,10 +1,10 @@
 [package]
-name = "shape-detect"
+name = "shapes-detect"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "Finds a panel's outline and holes on an image (a scan, photo or drawing), in mm"
-repository = "https://github.com/bzhmaddog/shape-detect"
+repository = "https://github.com/bzhmaddog/shapes-detect"
 
 [dependencies]
 dxf = "0.6"

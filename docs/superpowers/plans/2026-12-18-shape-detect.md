@@ -81,7 +81,7 @@ Two new modules write SVG and DXF. The app keeps a thin adapter that re-exports 
 
 - [ ] **Step 1: Branch and scaffold.** In `shape-detect`: `git switch -c extract-detection`.
   `Cargo.toml`: `name = "shape-detect"`, `version = "0.1.0"`, `edition = "2024"`,
-  `license = "MIT"`, `description`, `repository = "https://github.com/bzhmaddog/shape-detect"`;
+  `license = "MIT"`, `description`, `repository = "https://github.com/bzhmaddog/shapes-detect"`;
   `[dependencies] image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }`;
   `[features] test-support = []`. Copy the app's `profile.dev` `opt-level = 1` (detection
   is slow unoptimized).
@@ -335,7 +335,7 @@ fn image_files_are_known_by_extension() {
   calls `detect` with `Placement::dpi`, prints each choice (outline or hole, its options and
   default), and writes `<out-stem>.svg` and `<out-stem>.dxf`. README: a "Use" section with
   a short code sample (`detect`, `resolve`, `to_svg`, `to_dxf`) and the dependency line
-  `shape-detect = { git = "https://github.com/bzhmaddog/shape-detect", tag = "v0.1.0" }`.
+  `shape-detect = { git = "https://github.com/bzhmaddog/shapes-detect", tag = "v0.1.0" }`.
 
 - [ ] **Step 6: Run it.** `cargo run --release --example vectorize
   tests/fixtures/detect/detect_panel_generic.png <dpi> /tmp/claude-1000/s/709643974272/scratchpad/panel`, with the DPI
@@ -419,19 +419,19 @@ fn image_files_are_known_by_extension() {
 `docs/building.md` (or wherever the app documents local setup: grep for `sdk-local`).
 
 **Interfaces:**
-- Consumes: the tag `v0.1.0` on `https://github.com/bzhmaddog/shape-detect`.
+- Consumes: the tag `v0.1.0` on `https://github.com/bzhmaddog/shapes-detect`.
 
-- [ ] **Step 1: Wait for the tag.** `git ls-remote --tags https://github.com/bzhmaddog/shape-detect v0.1.0`
+- [ ] **Step 1: Wait for the tag.** `git ls-remote --tags https://github.com/bzhmaddog/shapes-detect v0.1.0`
   shows it. Until then, stop here.
 
 - [ ] **Step 2: Depend on the tag** in both `[dependencies]` and `[dev-dependencies]`:
-  `{ git = "https://github.com/bzhmaddog/shape-detect", tag = "v0.1.0" }` (dev with
+  `{ git = "https://github.com/bzhmaddog/shapes-detect", tag = "v0.1.0" }` (dev with
   `features = ["test-support"]`). `cargo update -p shape-detect`.
 
 - [ ] **Step 3: `make detect-local` / `make detect-github`.** As the plugins' `sdk-local`,
   but the override is a patch, which needs nothing fetched:
   `DETECT_PATH ?= ../shape-detect`; `detect-local` writes `.cargo/config.toml` with
-  `[patch."https://github.com/bzhmaddog/shape-detect"]` /
+  `[patch."https://github.com/bzhmaddog/shapes-detect"]` /
   `shape-detect = { path = "<absolute DETECT_PATH>" }` and runs `cargo metadata`;
   `detect-github` removes the file. If `.cargo/config.toml` already exists with other
   content, refuse rather than overwrite. Help comments at the Makefile's top; a line in the

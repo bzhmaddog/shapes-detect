@@ -1,8 +1,8 @@
-# shape-detect
+# shapes-detect
 
 A Rust library that finds a panel's outline and holes on an image (a scan, photo or
 drawing), in mm. It is extracted from Artwork Creator, which depends on it by git tag
-(`shape-detect = { git = ".../shape-detect", tag = "vX.Y.Z" }`).
+(`shapes-detect = { git = ".../shapes-detect", tag = "vX.Y.Z" }`).
 
 - **Extraction, not rewrite**: the detection (`src/detect.rs`) and its evaluation
   (`src/detect/evaluation.rs`) are moved code. Change them only to improve detection or fix
