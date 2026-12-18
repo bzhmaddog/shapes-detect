@@ -593,7 +593,12 @@ pub fn detect_with(
     ];
     let pad = pad as f32;
     let mm = [at.mm_per_px[0] * k[0], at.mm_per_px[1] * k[1]];
-    let px_per_mm = 1.0 / mm[0].max(mm[1]).max(1e-6);
+    // A scale that isn't positive and finite reads as no resolution at all.
+    let px_per_mm = if mm.iter().all(|v| v.is_finite() && *v > 0.0) {
+        1.0 / mm[0].max(mm[1]).max(1e-6)
+    } else {
+        0.0
+    };
     let found = detect_gray_with(&img, px_per_mm, progress)?;
     drop(img);
     let m = at.to_page;

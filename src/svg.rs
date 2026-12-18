@@ -98,7 +98,8 @@ fn element(shape: &Placed) -> String {
             rotation,
             radius,
         } => {
-            let r = num(*radius);
+            // As the DXF has it: SVG would cap rx and ry each on its own side.
+            let r = num(radius.min(size[0] / 2.0).min(size[1] / 2.0));
             format!(
                 "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"{r}\" ry=\"{r}\"{}/>",
                 num(center[0] - size[0] / 2.0),
@@ -187,6 +188,18 @@ mod tests {
         );
         assert!(svg.contains("width=\"42mm\" height=\"22mm\""), "{svg}");
         assert!(svg.contains("viewBox=\"29 19 42 22\""), "{svg}");
+    }
+
+    #[test]
+    fn corners_rounder_than_the_rect_are_capped_at_its_half_side() {
+        let svg = to_svg(&outline_only(Placed::Rect {
+            center: [50.0, 30.0],
+            size: [40.0, 10.0],
+            rotation: 0.0,
+            radius: 8.0,
+        }));
+        parses(&svg);
+        assert!(svg.contains("rx=\"5\" ry=\"5\""), "{svg}");
     }
 
     #[test]

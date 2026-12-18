@@ -25,13 +25,22 @@ pub fn detect(image: &[u8], at: &Placement) -> Result<Shapes, Problem> {
     detect_with(image, at, &())
 }
 
-/// The outline and holes to write: the choices left replaced by their default picks.
+/// The outline and holes to write, as they are: the choices left replaced by their
+/// default picks, the holes not grouped again.
 pub(crate) fn written(shapes: &Shapes) -> (Option<Placed>, Vec<Placed>) {
-    let resolved = shapes.resolve(&[], &[]);
-    (
-        resolved.outline,
-        resolved.groups.into_iter().flatten().collect(),
-    )
+    let mut outline = shapes.outline.clone();
+    let mut holes: Vec<Placed> = shapes.groups.iter().flatten().cloned().collect();
+    for c in &shapes.choices {
+        let Some(p) = c.options.get(c.default_pick()).cloned() else {
+            continue;
+        };
+        if c.outline {
+            outline = Some(p);
+        } else {
+            holes.push(p);
+        }
+    }
+    (outline, holes)
 }
 
 /// Whether shapes are detected on a file named `file_name`: its extension is one of
@@ -116,6 +125,35 @@ mod tests {
             panel_center(b"not a png", &Placement::image([0.25; 2])),
             Err(Problem::Unreadable)
         );
+    }
+
+    #[test]
+    fn holes_are_written_at_their_own_sizes() {
+        let circle = |d: f32, x: f32| Placed::Ellipse {
+            center: [x, 0.0],
+            size: [d; 2],
+            rotation: 0.0,
+        };
+        // Close enough to be grouped, at sizes not rounded to a tenth.
+        let shapes = Shapes {
+            groups: vec![vec![circle(3.0, 0.0)], vec![circle(3.35, 10.0)]],
+            ..Shapes::default()
+        };
+        let (_, holes) = written(&shapes);
+        assert_eq!(holes, [circle(3.0, 0.0), circle(3.35, 10.0)]);
+    }
+
+    #[test]
+    fn a_scale_not_positive_and_finite_is_refused() {
+        let low = Err(Problem::LowResolution { px_per_mm: 0.0 });
+        for mm in [0.0, -0.25, f32::NAN, f32::INFINITY] {
+            assert_eq!(detect(&sample_plate_png(), &Placement::image([mm; 2])), low);
+        }
+        let at = Placement {
+            size_px: Some([0, 0]),
+            ..Placement::image([0.25; 2])
+        };
+        assert_eq!(detect(&sample_plate_png(), &at), low);
     }
 
     #[test]

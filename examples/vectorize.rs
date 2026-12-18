@@ -23,7 +23,7 @@ fn main() -> ExitCode {
 
 fn run(image: &str, dpi: &str, stem: &str) -> Result<(), String> {
     let dpi: f32 = dpi.parse().map_err(|_| format!("not a number: {dpi}"))?;
-    if dpi <= 0.0 {
+    if !dpi.is_finite() || dpi <= 0.0 {
         return Err(format!("the dpi must be positive: {dpi}"));
     }
     let bytes = std::fs::read(image).map_err(|e| format!("{image}: {e}"))?;
