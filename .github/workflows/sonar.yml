@@ -26,7 +26,7 @@ jobs:
     # Pull requests from forks get no secrets, so there is no SONAR_TOKEN to scan with.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history so Sonar can tell new code from old and blame lines.
           fetch-depth: 0
