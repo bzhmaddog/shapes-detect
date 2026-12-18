@@ -1,0 +1,127 @@
+{
+ "note": "A scan of a fight stick panel: a gray plate on white paper, rendered from a PDF at 10 px per mm. Its left edge leans 0.5 mm over its height, as scanned. The expected values are those of the detection that read it right (hole sizes are not checked closely here); detect_panel_artwork.png is the same panel with artwork-like tones on the plate.",
+ "files": [
+  "detect_panel_generic.png",
+  "detect_panel_artwork.png"
+ ],
+ "image_px": [
+  3358,
+  2345
+ ],
+ "mm_per_px": 0.100009,
+ "outline": {
+  "kind": "polygon (rounded)",
+  "cx": 0,
+  "cy": 0,
+  "convex_R": 3,
+  "concave_R": 1,
+  "pts": [
+   [
+    5.55,
+    5
+   ],
+   [
+    61.5,
+    5
+   ],
+   [
+    61.5,
+    48.1
+   ],
+   [
+    274.9,
+    48.1
+   ],
+   [
+    274.9,
+    5
+   ],
+   [
+    330.8,
+    5
+   ],
+   [
+    330.8,
+    229.5
+   ],
+   [
+    5.01,
+    229.5
+   ]
+  ]
+ },
+ "holes": [
+  {
+   "kind": "circle",
+   "cx": 302.3,
+   "cy": 27.75,
+   "d": 25.65
+  },
+  {
+   "kind": "circle",
+   "cx": 200,
+   "cy": 82.7,
+   "d": 31
+  },
+  {
+   "kind": "circle",
+   "cx": 234.35,
+   "cy": 87.1,
+   "d": 30.95
+  },
+  {
+   "kind": "circle",
+   "cx": 166.7,
+   "cy": 94.7,
+   "d": 31
+  },
+  {
+   "kind": "circle",
+   "cx": 267.25,
+   "cy": 98.05,
+   "d": 30.9
+  },
+  {
+   "kind": "circle",
+   "cx": 139.25,
+   "cy": 111.45,
+   "d": 23.9
+  },
+  {
+   "kind": "circle",
+   "cx": 81,
+   "cy": 112.65,
+   "d": 22.95
+  },
+  {
+   "kind": "circle",
+   "cx": 196.7,
+   "cy": 121.1,
+   "d": 30.2
+  },
+  {
+   "kind": "circle",
+   "cx": 230.95,
+   "cy": 125.6,
+   "d": 30.95
+  },
+  {
+   "kind": "circle",
+   "cx": 163.45,
+   "cy": 133,
+   "d": 30.95
+  },
+  {
+   "kind": "circle",
+   "cx": 265.65,
+   "cy": 136.35,
+   "d": 31.1
+  },
+  {
+   "kind": "circle",
+   "cx": 138.95,
+   "cy": 159,
+   "d": 29.65
+  }
+ ]
+}

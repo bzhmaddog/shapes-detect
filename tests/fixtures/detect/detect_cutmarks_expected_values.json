@@ -1,0 +1,209 @@
+{
+ "dpi": 250,
+ "px_per_mm": 9.8425,
+ "mm_per_px": 0.1016,
+ "margin_mm": 20.0,
+ "image_px": [
+  3593,
+  2608
+ ],
+ "coordinates": "mm in the panel frame: (0,0) is the cut line top-left corner, which sits at (20,20) mm in the image; strokes are centred on their nominal line",
+ "cut_outline": {
+  "shape": "rounded rectangle",
+  "width": 325.0,
+  "height": 225.0,
+  "corner_R": 10.0
+ },
+ "crop_mark_spec": {
+  "stroke_mm": 0.25,
+  "gap_from_trim_mm": 3.0,
+  "length_mm": 5.0,
+  "note": "two marks per corner: one in line with each trim edge, running away from the panel; they start 3 mm from the trim box"
+ },
+ "crop_bleed_spec": "second set of marks in line with the bleed box (3 mm outside the trim), same gap and length",
+ "registration_spec": {
+  "centres": [
+   [
+    162.5,
+    -10
+   ],
+   [
+    162.5,
+    235.0
+   ],
+   [
+    -10,
+    112.5
+   ],
+   [
+    335.0,
+    112.5
+   ]
+  ],
+  "circle_d": 4.0,
+  "cross_len": 7.0,
+  "stroke_mm": 0.25
+ },
+ "dash_pattern_mm": {
+  "dash": 2.0,
+  "gap": 1.0
+ },
+ "dot_pattern_mm": {
+  "diameter": 0.4,
+  "pitch": 1.2
+ },
+ "files": {
+  "detect_cutmarks_11_solid_panel_crop_marks_250dpi.png": {
+   "panel_style": "filled black panel",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [],
+   "marks": [
+    "crop"
+   ]
+  },
+  "detect_cutmarks_12_solid_panel_solid_bleed_crop_marks_250dpi.png": {
+   "panel_style": "filled black panel",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "solid",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ],
+   "marks": [
+    "crop"
+   ]
+  },
+  "detect_cutmarks_13_line_panel_crop_marks_250dpi.png": {
+   "panel_style": "cut line only, solid 0.5 mm stroke",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [],
+   "marks": [
+    "crop"
+   ]
+  },
+  "detect_cutmarks_14_line_panel_dashed_bleed_crop_marks_250dpi.png": {
+   "panel_style": "cut line only, solid 0.5 mm stroke",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "dashed",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ],
+   "marks": [
+    "crop"
+   ]
+  },
+  "detect_cutmarks_15_solid_panel_double_crop_marks_registration_250dpi.png": {
+   "panel_style": "filled black panel",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "dotted",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ],
+   "marks": [
+    "crop",
+    "crop_bleed",
+    "reg"
+   ]
+  },
+  "detect_cutmarks_16_line_panel_double_crop_marks_registration_250dpi.png": {
+   "panel_style": "cut line only, solid 0.5 mm stroke",
+   "expected_outline": {
+    "x": 0,
+    "y": 0,
+    "width": 325.0,
+    "height": 225.0,
+    "corner_R": 10.0
+   },
+   "extra_lines": [
+    {
+     "role": "bleed line (outside)",
+     "offset_mm": 3,
+     "x": -3,
+     "y": -3,
+     "width": 331.0,
+     "height": 231.0,
+     "corner_R": 13.0,
+     "style": "solid",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    },
+    {
+     "role": "safe-zone line (inside)",
+     "offset_mm": -5,
+     "x": 5,
+     "y": 5,
+     "width": 315.0,
+     "height": 215.0,
+     "corner_R": 5.0,
+     "style": "dashed",
+     "stroke_mm": 0.25,
+     "colour": "black"
+    }
+   ],
+   "marks": [
+    "crop",
+    "crop_bleed",
+    "reg"
+   ]
+  }
+ }
+}

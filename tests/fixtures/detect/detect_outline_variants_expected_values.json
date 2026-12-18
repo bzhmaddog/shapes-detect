@@ -1,0 +1,41 @@
+{
+ "format": "PNG, 1-bit black panel on white",
+ "dpi": 300,
+ "px_per_mm": 11.811,
+ "mm_per_px": 0.08467,
+ "image_px": [
+  4075,
+  2894
+ ],
+ "image_mm": [
+  345.0,
+  245.0
+ ],
+ "margin_mm": 10,
+ "panel_mm": [
+  325.0,
+  225.0
+ ],
+ "outline": "plain rounded rectangle, same radius on all 4 corners, no holes",
+ "files": {
+  "detect_outline_R0mm_300dpi.png": {
+   "outline_radius_mm": 0
+  },
+  "detect_outline_R1mm_300dpi.png": {
+   "outline_radius_mm": 1
+  },
+  "detect_outline_R3_1mm_300dpi.png": {
+   "outline_radius_mm": 3.1
+  },
+  "detect_outline_R10mm_300dpi.png": {
+   "outline_radius_mm": 10
+  },
+  "detect_outline_R25mm_300dpi.png": {
+   "outline_radius_mm": 25
+  },
+  "detect_outline_R50mm_300dpi.png": {
+   "outline_radius_mm": 50
+  }
+ },
+ "panel_position_mm": "top-left corner at (10, 10) in the image"
+}
