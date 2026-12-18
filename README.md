@@ -1,5 +1,13 @@
 # shape-detect
 
+[![Test](https://github.com/bzhmaddog/shape-detect/actions/workflows/test.yml/badge.svg)](https://github.com/bzhmaddog/shape-detect/actions/workflows/test.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=bzhmaddog_shape-detect&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=bzhmaddog_shape-detect)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=bzhmaddog_shape-detect&metric=coverage)](https://sonarcloud.io/summary/new_code?id=bzhmaddog_shape-detect)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=bzhmaddog_shape-detect&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=bzhmaddog_shape-detect)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=bzhmaddog_shape-detect&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=bzhmaddog_shape-detect)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=bzhmaddog_shape-detect&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=bzhmaddog_shape-detect)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Finds a panel's outline and holes on an image (a scan, photo or drawing) and returns them
 as shapes (rectangles, rounded rectangles, circles, ellipses, polygons) in mm.
 
