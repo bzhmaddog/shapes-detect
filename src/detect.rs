@@ -74,6 +74,8 @@ const TRACE_TOLERANCE: f32 = 0.01;
 /// The least tolerance of a traced outline, in pixels: a pixel's steps stray by about as
 /// much from the line they follow.
 const MIN_TRACE_TOLERANCE: f32 = 1.0;
+/// The largest tolerance of a traced outline, as a share of its larger side.
+const MAX_TRACE_SHARE: f32 = 0.02;
 /// Holes whose sizes differ by less than this part (or 0.5 mm) are one group.
 const GROUP_TOLERANCE: f32 = 0.05;
 /// Both fits within the tolerance, and missing pixel counts closer than this part of it:
@@ -589,7 +591,8 @@ pub enum Tolerance {
     Finest,
     /// 0.05 mm: as close as the image's pixels allow, at 500 dpi or less.
     Ultra,
-    /// This many mm.
+    /// This many mm; a pixel when it is less (or no number), and a fiftieth of the
+    /// outline's larger side when it is more.
     Mm(f32),
 }
 
@@ -1997,15 +2000,18 @@ fn pieces(d: &[P2], cuts: &[usize], tol: f32) -> Vec<Piece> {
             curve,
         });
     }
-    // Neighbors joined, while there are more than two pieces.
+    // Neighbors joined, while there are more than two pieces; each pair's fit kept, and
+    // only those next to a join fitted again.
+    let pair = |out: &[Piece], k: usize| {
+        let (a, b) = (out[k], out[(k + 1) % out.len()]);
+        let ends = [a, b].map(|p| (p.to + n - p.from) % n);
+        fit_joined(&span(d, a.from, b.to), tol, ends)
+    };
+    let mut fits: Vec<Option<(Curve, f32)>> = (0..out.len()).map(|k| pair(&out, k)).collect();
     while out.len() > 2 {
         let m = out.len();
         let best = (0..m)
-            .filter_map(|k| {
-                let (a, b) = (out[k], out[(k + 1) % m]);
-                let ends = [a, b].map(|p| (p.to + n - p.from) % n);
-                fit_joined(&span(d, a.from, b.to), tol, ends).map(|(c, s)| (k, c, s))
-            })
+            .filter_map(|k| fits[k].map(|(c, s)| (k, c, s)))
             .min_by(|x, y| x.2.total_cmp(&y.2));
         let Some((k, c, _)) = best else { break };
         let next = (k + 1) % m;
@@ -2015,6 +2021,11 @@ fn pieces(d: &[P2], cuts: &[usize], tol: f32) -> Vec<Piece> {
             curve: Some(c),
         };
         out.remove(next);
+        fits.remove(next);
+        let k = if next == 0 { k - 1 } else { k };
+        let prev = (k + m - 2) % (m - 1);
+        fits[k] = pair(&out, k);
+        fits[prev] = pair(&out, prev);
     }
     // Arcs of one circle (a hole's two round sides) on the same one.
     for a in 0..out.len() {
@@ -2456,12 +2467,12 @@ fn trace(
     }
     let (w, h) = ((b[2] - b[0] + 1) as f32, (b[3] - b[1] + 1) as f32);
     // A pixel's steps, and a scan's rough edge, stray from the line or arc they follow:
-    // by `tolerance` at most, else by a share of the size; corners are first found four
-    // times as coarsely.
+    // by `tolerance` (from a pixel, when it is less or no number, to a share of the size),
+    // else by a share of the size.
     let eps = (TRACE_TOLERANCE * w.max(h)).max(1.0);
-    let tol = tolerance.map_or((0.25 * eps).clamp(1.25, 3.0), |t| {
-        t.max(MIN_TRACE_TOLERANCE)
-    });
+    let auto = (0.25 * eps).clamp(1.25, 3.0);
+    let most = (MAX_TRACE_SHARE * w.max(h)).max(MIN_TRACE_TOLERANCE);
+    let tol = tolerance.map_or(auto, |t| t.max(MIN_TRACE_TOLERANCE).min(most));
     // Start at the point farthest from the box's center: on a corner (partway round it
     // when it is rounded), as the start is kept.
     let mid = [b[0] as f32 + w / 2.0, b[1] as f32 + h / 2.0];
@@ -2500,14 +2511,20 @@ fn trace(
         cuts.push(at[i]);
         from = i + 1;
     }
-    let pieces = pieces(&d, &cuts, tol);
-    let (points, handles) = path(&d, &pieces, tol, 3.0 * eps, |x, y| {
+    let inside_box = |x: f32, y: f32| {
         x >= b[0] as f32
             && y >= b[1] as f32
             && x < (b[2] + 1) as f32
             && y < (b[3] + 1) as f32
             && inside(x as usize, y as usize)
-    });
+    };
+    let traced = |tol: f32| path(&d, &pieces(&d, &cuts, tol), tol, 3.0 * eps, inside_box);
+    let (mut points, mut handles) = traced(tol);
+    // Too few points within the tolerance given (lines and arcs joined round): by the
+    // size's.
+    if points.len() < 3 && tol != auto {
+        (points, handles) = traced(auto);
+    }
     if points.len() < 3 {
         return None;
     }
@@ -3623,6 +3640,14 @@ mod tests {
         // The finer, the more points.
         assert!(counts.windows(2).all(|w| w[0] <= w[1]), "{counts:?}");
         assert!(counts[0] < counts[2], "{counts:?}");
+        // Far too large, or no number: still the panel's outline, of lines and arcs.
+        for tolerance in [
+            Tolerance::Mm(50.0),
+            Tolerance::Mm(f32::INFINITY),
+            Tolerance::Mm(f32::NAN),
+        ] {
+            assert!(traced(tolerance).points.len() >= 3);
+        }
         // By default, as without a tolerance.
         let auto = detect_gray(&img, 10.0).unwrap().outline_traced.unwrap();
         assert_eq!(traced(Tolerance::Auto).points, auto.points);
