@@ -5,7 +5,7 @@
       {
         "name": "outline",
         "place": 0.02,
-        "size": null,
+        "size": 0.37,
         "status": "not picked"
       },
       {
@@ -208,8 +208,8 @@
       },
       {
         "name": "polygon 5c 0r pentagon",
-        "place": 0.02,
-        "size": null,
+        "place": 0.03,
+        "size": 0.06,
         "status": "not picked"
       },
       {
@@ -263,37 +263,37 @@
       {
         "name": "polygon 6c 1r L",
         "place": 0.05,
-        "size": null,
+        "size": 0.12,
         "status": "not picked"
       },
       {
         "name": "polygon 8c 2r U",
         "place": 0.05,
-        "size": null,
+        "size": 0.12,
         "status": "not picked"
       },
       {
         "name": "polygon 12c 4r cross",
         "place": 0.06,
-        "size": null,
+        "size": 3.4,
         "status": "not picked"
       },
       {
         "name": "polygon 8c 2r T",
         "place": 0.05,
-        "size": null,
+        "size": 0.12,
         "status": "not picked"
       },
       {
         "name": "polygon 8c 2r step",
         "place": 0.07,
-        "size": null,
+        "size": 0.12,
         "status": "not picked"
       },
       {
         "name": "polygon 10c 5r star",
-        "place": 0.02,
-        "size": null,
+        "place": 0.03,
+        "size": 0.92,
         "status": "not picked"
       },
       {
@@ -304,13 +304,13 @@
       },
       {
         "name": "polygon 8c 8r U",
-        "place": 0.06,
+        "place": 0.07,
         "size": null,
         "status": "not picked"
       },
       {
         "name": "polygon 12c 12r cross",
-        "place": 0.05,
+        "place": 0.06,
         "size": null,
         "status": "not picked"
       },
@@ -328,13 +328,13 @@
       },
       {
         "name": "polygon 10c 10r star",
-        "place": 0.26,
+        "place": 0.28,
         "size": null,
         "status": "not picked"
       },
       {
         "name": "polygon keyhole",
-        "place": 1.05,
+        "place": 1.01,
         "size": 0.0,
         "status": "not picked"
       },
@@ -852,6 +852,79 @@
         "name": "circle Ø29.65",
         "place": 0.02,
         "size": 1.15,
+        "status": "ok"
+      }
+    ],
+    "problem": null,
+    "unrecognized": 0
+  },
+  "detect_router_plate_411dpi.png": {
+    "extra": 0,
+    "lines": [
+      {
+        "name": "outline",
+        "place": 0.06,
+        "size": 0.16,
+        "status": "not picked"
+      },
+      {
+        "name": "path window",
+        "place": 0.0,
+        "size": 0.38,
+        "status": "not picked"
+      },
+      {
+        "name": "circle Ø6.1",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø6.1",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø6.1",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø6.1",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø4.6",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø4.6",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø4.6",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø4.6",
+        "place": 0.0,
+        "size": 0.0,
+        "status": "ok"
+      },
+      {
+        "name": "circle Ø4.6",
+        "place": 0.0,
+        "size": 0.0,
         "status": "ok"
       }
     ],

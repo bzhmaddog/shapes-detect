@@ -71,6 +71,11 @@ const FIT_TOLERANCE: f32 = 0.06;
 /// How far a traced polygon may stray from the region's outline, as a share of its
 /// larger side (at least a pixel).
 const TRACE_TOLERANCE: f32 = 0.01;
+/// The least tolerance of a traced outline, in pixels: a pixel's steps stray by about as
+/// much from the line they follow.
+const MIN_TRACE_TOLERANCE: f32 = 1.0;
+/// The largest tolerance of a traced outline, as a share of its larger side.
+const MAX_TRACE_SHARE: f32 = 0.02;
 /// Holes whose sizes differ by less than this part (or 0.5 mm) are one group.
 const GROUP_TOLERANCE: f32 = 0.05;
 /// Both fits within the tolerance, and missing pixel counts closer than this part of it:
@@ -186,8 +191,9 @@ pub struct Detection {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Traced {
     pub points: Vec<P2>,
-    /// Each corner's Bezier handles, in and out, from the corner: a rounded corner is
-    /// two corners joined by a curve. Empty when every corner is sharp.
+    /// Each point's Bezier handles, in and out, from the point: an arc is points joined
+    /// by curves (a quarter turn at most each), a rounded corner two points joined by a
+    /// curve. Empty when every side is straight.
     pub handles: Vec<[P2; 2]>,
     pub center: P2,
     pub rect: Fit,
@@ -568,12 +574,64 @@ fn alike(a: &Placed, b: &Placed) -> bool {
         && size_close(a.size()[1], b.size()[1])
 }
 
-/// The shapes on `image` (a PNG or JPEG file), placed by `at`; fails with what makes the
-/// image unfit. Says how far it is in `progress`, and stops (with [Problem::Canceled]) once it
+/// How closely a traced outline (a polygon of lines and arcs) follows the edge it is traced
+/// on: how far its lines and arcs may stray from it. The finer, the more points. Circles,
+/// ellipses and rounded rectangles are fitted whatever it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Tolerance {
+    /// By the outline's size: a quarter of a hundredth of its larger side, from 1.25 to 3
+    /// pixels of the image.
+    #[default]
+    Auto,
+    /// 0.5 mm: few points, a rough edge made smooth.
+    Coarse,
+    /// 0.2 mm.
+    Fine,
+    /// 0.1 mm.
+    Finest,
+    /// 0.05 mm: as close as the image's pixels allow, at 500 dpi or less.
+    Ultra,
+    /// This many mm; a pixel when it is less (or no number), and a fiftieth of the
+    /// outline's larger side when it is more.
+    Mm(f32),
+}
+
+impl Tolerance {
+    /// The tolerance in mm; `None` for [Tolerance::Auto].
+    pub fn mm(self) -> Option<f32> {
+        match self {
+            Tolerance::Auto => None,
+            Tolerance::Coarse => Some(0.5),
+            Tolerance::Fine => Some(0.2),
+            Tolerance::Finest => Some(0.1),
+            Tolerance::Ultra => Some(0.05),
+            Tolerance::Mm(mm) => Some(mm),
+        }
+    }
+}
+
+/// How [detect_with] detects; the default as [detect](crate::detect) does.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Options {
+    /// How closely traced outlines follow their edges.
+    pub tolerance: Tolerance,
+}
+
+impl Options {
+    /// These options with tolerance `tolerance`.
+    pub fn with_tolerance(self, tolerance: Tolerance) -> Self {
+        Self { tolerance }
+    }
+}
+
+/// The shapes on `image` (a PNG or JPEG file), placed by `at` and detected as `options`
+/// say; fails with what makes the image unfit. Says how far it is in `progress`, and stops (with [Problem::Canceled]) once it
 /// is canceled there: it runs on a thread of its own.
 pub fn detect_with(
     image: &[u8],
     at: &Placement,
+    options: &Options,
     progress: &dyn Progress,
 ) -> Result<Shapes, Problem> {
     let progress = &Steps::new(progress);
@@ -599,7 +657,7 @@ pub fn detect_with(
     } else {
         0.0
     };
-    let found = detect_gray_with(&img, px_per_mm, progress)?;
+    let found = detect_gray_with(&img, px_per_mm, options.tolerance, progress)?;
     drop(img);
     let m = at.to_page;
     let rotation = at.rotation_deg;
@@ -1554,40 +1612,6 @@ fn simplify(pts: &[P2], eps: f32) -> Vec<P2> {
     out
 }
 
-/// The corners `kept` of outline `ring` (some of its points, in its order), each moved to
-/// where the lines that its two sides follow meet. The corners kept are points of the
-/// outline within `eps` of the polygon, often partway round a rounded corner, which tilts
-/// the sides between them; a side's line is fitted to its middle, away from its corners.
-/// A corner stays where it is when a side is too short to fit, or its sides are nearly
-/// in line.
-fn straightened(ring: &[P2], kept: &[P2], eps: f32) -> Vec<P2> {
-    // Where each corner kept is in the ring, in order.
-    let mut at = Vec::with_capacity(kept.len());
-    let mut from = 0;
-    for p in kept {
-        let Some(i) = (from..ring.len()).find(|&i| ring[i] == *p) else {
-            return kept.to_vec();
-        };
-        at.push(i);
-        from = i + 1;
-    }
-    let n = at.len();
-    let lines: Vec<Option<(P2, P2)>> = (0..n)
-        .map(|j| side_line(&along(ring, at[j], at[(j + 1) % n])))
-        .collect();
-    (0..n)
-        .map(|j| {
-            let before = lines[(j + n - 1) % n];
-            let after = lines[j];
-            before
-                .zip(after)
-                .and_then(|(a, b)| meet(a, b))
-                .filter(|p| (p[0] - kept[j][0]).hypot(p[1] - kept[j][1]) <= 3.0 * eps)
-                .unwrap_or(kept[j])
-        })
-        .collect()
-}
-
 /// Closed polygon `points` without the corners that lie within `eps` of the line
 /// through their neighbors, the closest first: the start and the split of a trace are
 /// kept by [simplify] wherever they fall, a pixel beside a corner as well.
@@ -1616,116 +1640,774 @@ const MIN_CORNER_RADIUS: f32 = 2.5;
 /// Corners whose outline lies closer than this to the sharp point, in pixels, are sharp:
 /// the steps of a blunt corner's sides leave such a gap.
 const MIN_CORNER_GAP: f32 = 1.5;
+/// Fewest points (a pixel apart) a piece of an outline needs to be fitted.
+const MIN_PIECE: usize = 8;
+/// Share of a piece's points, the farthest, that may lie farther from its fit than the
+/// tolerance: specks of dust and a pixel's notches along the edge.
+const FIT_OUTLIERS: f32 = 0.05;
+/// Corners turning by less than this, in degrees, are sharp: their rounding, a pixel or
+/// two from the sharp point for a large radius, can't be told from a scan's rough edge
+/// or from sides fitted a pixel off.
+const MIN_ROUND_TURN: f32 = 60.0;
+/// Points in a row a fit may miss by more than the tolerance (see [strays]).
+const MAX_STRAY: usize = 2 * MIN_PIECE;
+/// Curves crossing at less than this angle, in degrees, are taken to touch: a line and an
+/// arc that run on smoothly, fitted a pixel apart.
+const GRAZING: f32 = 15.0;
 
-/// Polygon `points` (sharp corners, clockwise on the image with the inside on the right)
-/// with the corners that the region for which `inside` holds (at a point, in pixels)
-/// rounds made round again: each one two corners, where its curve meets its sides, joined
-/// by a Bezier curve close to a circle's arc. Its radius is told by how far the outline
-/// lies from the sharp corner, along the line halving the corner. The handles of each
-/// corner (see [Traced::handles]); none when no corner is rounded.
-fn rounded(points: &[P2], inside: impl Fn(f32, f32) -> bool) -> (Vec<P2>, Vec<[P2; 2]>) {
-    let n = points.len();
-    let unit = |v: P2| {
-        let l = v[0].hypot(v[1]);
-        (l > 1e-6).then(|| [v[0] / l, v[1] / l])
-    };
-    let mut out = Vec::with_capacity(2 * n);
-    let mut handles = Vec::with_capacity(2 * n);
-    for j in 0..n {
-        let (a, p, b) = (points[(j + n - 1) % n], points[j], points[(j + 1) % n]);
-        let (la, lb) = (
-            (a[0] - p[0]).hypot(a[1] - p[1]),
-            (b[0] - p[0]).hypot(b[1] - p[1]),
-        );
-        let arc = unit([a[0] - p[0], a[1] - p[1]])
-            .zip(unit([b[0] - p[0], b[1] - p[1]]))
-            .and_then(|(u, v)| {
-                let half = 0.5 * (u[0] * v[0] + u[1] * v[1]).clamp(-1.0, 1.0).acos();
-                let bisector = unit([u[0] + v[0], u[1] + v[1]])?;
-                // Convex (a right turn, the inside on the right): the outline is met
-                // going in; a notch's corner: going out.
-                let convex = (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]) > 0.0;
-                let reach = 0.5 * la.min(lb);
-                let gap = (1..)
-                    .map(|i| i as f32 * 0.25)
-                    .take_while(|&t| t <= reach)
-                    .find(|&t| inside(p[0] + bisector[0] * t, p[1] + bisector[1] * t) == convex)?
-                    - 0.125;
-                // A circle of radius r touching both sides lies r (1 / sin(half) - 1) from
-                // the corner.
-                let r = gap / (1.0 / half.sin() - 1.0);
-                // A blunt corner's steps leave a gap of a pixel or so, which would be a
-                // large radius: a gap that small is no rounding.
-                if r < MIN_CORNER_RADIUS || gap < MIN_CORNER_GAP {
-                    return None;
-                }
-                // Where the curve meets the sides; short of half of either, so that two
-                // rounded corners on a short side don't meet in one point.
-                let along = (r / half.tan()).min(reach - 0.5);
-                let r = along * half.tan();
-                // Handles for a circle's arc turning by π - 2 half.
-                let h = 4.0 / 3.0 * ((PI - 2.0 * half) / 4.0).tan() * r;
-                Some((u, v, along, h))
-            });
-        match arc {
-            Some((u, v, along, h)) => {
-                out.push([p[0] + u[0] * along, p[1] + u[1] * along]);
-                handles.push([[0.0; 2], [-u[0] * h, -u[1] * h]]);
-                out.push([p[0] + v[0] * along, p[1] + v[1] * along]);
-                handles.push([[-v[0] * h, -v[1] * h], [0.0; 2]]);
-            }
-            None => {
-                out.push(p);
-                handles.push([[0.0; 2]; 2]);
+/// A piece of a traced outline: a straight line or a circle's arc, oriented the way the
+/// outline goes along it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Curve {
+    /// A point of it, and its direction (a unit vector).
+    Line { at: P2, dir: P2 },
+    /// Its center and radius, and the way it goes round: 1 as angles grow (clockwise on
+    /// the image, y down), -1 the other way.
+    Arc { center: P2, radius: f32, way: f32 },
+}
+
+impl Curve {
+    /// How far `p` is from its line or circle.
+    fn off(&self, p: P2) -> f32 {
+        match *self {
+            Curve::Line { at, dir } => ((p[0] - at[0]) * dir[1] - (p[1] - at[1]) * dir[0]).abs(),
+            Curve::Arc { center, radius, .. } => {
+                ((p[0] - center[0]).hypot(p[1] - center[1]) - radius).abs()
             }
         }
     }
-    if handles.iter().flatten().all(|h| *h == [0.0; 2]) {
-        handles.clear();
+
+    /// The point of its line or circle nearest `p`.
+    fn nearest(&self, p: P2) -> P2 {
+        match *self {
+            Curve::Line { at, dir } => {
+                let t = (p[0] - at[0]) * dir[0] + (p[1] - at[1]) * dir[1];
+                [at[0] + dir[0] * t, at[1] + dir[1] * t]
+            }
+            Curve::Arc { center, radius, .. } => {
+                let d = [p[0] - center[0], p[1] - center[1]];
+                let l = d[0].hypot(d[1]).max(1e-6);
+                [center[0] + d[0] / l * radius, center[1] + d[1] / l * radius]
+            }
+        }
     }
-    (out, handles)
+
+    /// Its direction at its point `p`, the way the outline goes.
+    fn tangent(&self, p: P2) -> P2 {
+        match *self {
+            Curve::Line { dir, .. } => dir,
+            Curve::Arc { center, way, .. } => {
+                let d = [p[0] - center[0], p[1] - center[1]];
+                let l = d[0].hypot(d[1]).max(1e-6);
+                [-d[1] / l * way, d[0] / l * way]
+            }
+        }
+    }
+
+    /// The point `s` pixels on from its point `p` along it (back, when negative).
+    fn step(&self, p: P2, s: f32) -> P2 {
+        match *self {
+            Curve::Line { dir, .. } => [p[0] + dir[0] * s, p[1] + dir[1] * s],
+            Curve::Arc {
+                center,
+                radius,
+                way,
+            } => {
+                let (sin, cos) = (way * s / radius).sin_cos();
+                let d = [p[0] - center[0], p[1] - center[1]];
+                [
+                    center[0] + d[0] * cos - d[1] * sin,
+                    center[1] + d[0] * sin + d[1] * cos,
+                ]
+            }
+        }
+    }
+
+    /// The same line or circle, oriented the way points `pts` go along it.
+    fn oriented(self, pts: &[P2]) -> Self {
+        match self {
+            Curve::Line { at, dir } => {
+                let (a, b) = (pts[0], pts[pts.len() - 1]);
+                let s = if (b[0] - a[0]) * dir[0] + (b[1] - a[1]) * dir[1] < 0.0 {
+                    -1.0
+                } else {
+                    1.0
+                };
+                Curve::Line {
+                    at,
+                    dir: [dir[0] * s, dir[1] * s],
+                }
+            }
+            Curve::Arc { center, radius, .. } => {
+                let turn: f32 = (pts.windows(2))
+                    .map(|w| {
+                        let (a, b) = (
+                            [w[0][0] - center[0], w[0][1] - center[1]],
+                            [w[1][0] - center[0], w[1][1] - center[1]],
+                        );
+                        a[0] * b[1] - a[1] * b[0]
+                    })
+                    .sum();
+                Curve::Arc {
+                    center,
+                    radius,
+                    way: if turn < 0.0 { -1.0 } else { 1.0 },
+                }
+            }
+        }
+    }
 }
 
-/// The points of closed outline `ring` from its point `i` to its point `j` (going on
-/// past its end), a pixel apart: its points are the corners of a line along the pixels'
-/// edges, joined by horizontal and vertical runs.
-fn along(ring: &[P2], i: usize, j: usize) -> Vec<P2> {
-    let n = ring.len();
-    let steps = (j + n - i) % n;
-    let mut out = vec![ring[i]];
-    for s in 0..steps {
-        let (a, b) = (ring[(i + s) % n], ring[(i + s + 1) % n]);
+/// Solution of the 3 × 3 linear system `a x = b`; `None` when it has none, or many.
+fn solve3(a: [[f64; 3]; 3], b: [f64; 3]) -> Option<[f64; 3]> {
+    let det = |m: [[f64; 3]; 3]| {
+        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+            - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+            + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+    };
+    let d = det(a);
+    if d.abs() < 1e-12 {
+        return None;
+    }
+    let x = [0, 1, 2].map(|k| {
+        let mut m = a;
+        for (row, v) in m.iter_mut().zip(b) {
+            row[k] = v;
+        }
+        det(m) / d
+    });
+    x.iter().all(|v| v.is_finite()).then_some(x)
+}
+
+/// The circle closest to `pts` (least squares of their distances to it): its center and
+/// radius; `None` when they are too few, or in line.
+fn fit_circle(pts: &[P2]) -> Option<(P2, f32)> {
+    if pts.len() < 3 {
+        return None;
+    }
+    let n = pts.len() as f64;
+    let (mx, my) = pts.iter().fold((0.0, 0.0), |(x, y), p| {
+        (x + p[0] as f64 / n, y + p[1] as f64 / n)
+    });
+    let local = |p: &P2| (p[0] as f64 - mx, p[1] as f64 - my);
+    // First as x² + y² + d x + e y + f = 0 (Kåsa), then closer by the distances
+    // themselves (Gauss and Newton).
+    let (mut a, mut b) = ([[0.0; 3]; 3], [0.0; 3]);
+    for p in pts {
+        let (x, y) = local(p);
+        let row = [x, y, 1.0];
+        for i in 0..3 {
+            for j in 0..3 {
+                a[i][j] += row[i] * row[j];
+            }
+            b[i] -= row[i] * (x * x + y * y);
+        }
+    }
+    let [d, e, _] = solve3(a, b)?;
+    let (mut cx, mut cy) = (-d / 2.0, -e / 2.0);
+    let mut r = pts
+        .iter()
+        .map(|p| {
+            let (x, y) = local(p);
+            (x - cx).hypot(y - cy)
+        })
+        .sum::<f64>()
+        / n;
+    for _ in 0..20 {
+        let (mut jtj, mut jtf) = ([[0.0; 3]; 3], [0.0; 3]);
+        for p in pts {
+            let (x, y) = local(p);
+            let l = (x - cx).hypot(y - cy);
+            if l < 1e-9 {
+                continue;
+            }
+            let j = [-(x - cx) / l, -(y - cy) / l, -1.0];
+            let f = l - r;
+            for i in 0..3 {
+                for k in 0..3 {
+                    jtj[i][k] += j[i] * j[k];
+                }
+                jtf[i] -= j[i] * f;
+            }
+        }
+        let Some(s) = solve3(jtj, jtf) else { break };
+        (cx, cy, r) = (cx + s[0], cy + s[1], r + s[2]);
+        if s[0].abs() + s[1].abs() + s[2].abs() < 1e-6 {
+            break;
+        }
+    }
+    let center = [(cx + mx) as f32, (cy + my) as f32];
+    (r > 0.0 && r < 1e6 && center.iter().all(|v| v.is_finite())).then_some((center, r as f32))
+}
+
+/// How far points `pts` lie from curve `c`: the distance all but the farthest
+/// [FIT_OUTLIERS] of them are within.
+fn spread(c: &Curve, pts: &[P2]) -> f32 {
+    let mut off: Vec<f32> = pts.iter().map(|p| c.off(*p)).collect();
+    let k = ((off.len() as f32 * (1.0 - FIT_OUTLIERS)) as usize).min(off.len() - 1);
+    *off.select_nth_unstable_by(k, f32::total_cmp).1
+}
+
+/// Whether more than [MAX_STRAY] points of `pts` in a row lie farther than `tol` from
+/// arc `c` (a bump it bends over); never for a line, which a mark on a straight side
+/// would split.
+fn strays(c: &Curve, pts: &[P2], tol: f32) -> bool {
+    if matches!(c, Curve::Line { .. }) {
+        return false;
+    }
+    let mut run = 0;
+    for p in pts {
+        run = if c.off(*p) > tol { run + 1 } else { 0 };
+        if run > MAX_STRAY {
+            return true;
+        }
+    }
+    false
+}
+
+/// The line, or else the circle's arc, that the points `pts` of an outline (a pixel
+/// apart) follow within `tol` pixels, oriented their way, and how closely (see
+/// [spread]); fitted away from their ends (where a neighboring piece may begin), then
+/// again to every point close to it. `None` when they are too few, or follow neither.
+fn fit_piece(pts: &[P2], tol: f32) -> Option<(Curve, f32)> {
+    fit_joined(pts, tol, [pts.len(); 2])
+}
+
+/// [fit_piece] for points `pts` that join pieces, the first and the last `ends` points
+/// long: their ends are left out of the fit only by a quarter of those, so that a corner
+/// at the end of a short piece isn't.
+fn fit_joined(pts: &[P2], tol: f32, ends: [usize; 2]) -> Option<(Curve, f32)> {
+    if pts.len() < MIN_PIECE {
+        return None;
+    }
+    let trim = (pts.len() / 10)
+        .clamp(1, 15)
+        .min((pts.len() - MIN_PIECE) / 2);
+    let core = &pts[trim.min(ends[0] / 4)..pts.len() - trim.min(ends[1] / 4)];
+    let line = |p: &[P2]| fit_line(p).map(|(at, dir)| Curve::Line { at, dir });
+    let arc = |p: &[P2]| {
+        fit_circle(p).map(|(center, radius)| Curve::Arc {
+            center,
+            radius,
+            way: 1.0,
+        })
+    };
+    // The line, unless the arc follows them much more closely (a corner's curve, too
+    // short to stray from its chord by more than the tolerance).
+    // A fit the points stray from all along a stretch (a bump on the edge, not a speck)
+    // is no fit: its spread counted as beyond the tolerance.
+    let fits = [line(core), arc(core)].map(|c| {
+        c.map(|c| {
+            let s = spread(&c, core);
+            (
+                c,
+                if strays(&c, core, tol) {
+                    f32::INFINITY.max(s)
+                } else {
+                    s
+                },
+            )
+        })
+    });
+    let pick = match fits {
+        [Some(l), Some(a)] if l.1 <= tol && l.1 > 2.0 * a.1 + 0.5 => {
+            Some((a, &arc as &dyn Fn(&[P2]) -> Option<Curve>))
+        }
+        [Some(l), _] if l.1 <= tol => Some((l, &line as &dyn Fn(&[P2]) -> Option<Curve>)),
+        [_, Some(a)] if a.1 <= tol => Some((a, &arc as &dyn Fn(&[P2]) -> Option<Curve>)),
+        _ => None,
+    };
+    let ((c, s), fitted) = pick?;
+    // Close to it: within twice how far its middle strays, so that a rounded corner's
+    // start is left out.
+    let band = (2.0 * s).max(1.5).min(tol);
+    let close: Vec<P2> = pts.iter().copied().filter(|p| c.off(*p) <= band).collect();
+    let c = (close.len() >= MIN_PIECE)
+        .then(|| fitted(&close))
+        .flatten()
+        .unwrap_or(c);
+    // Fitted again, it must still follow them all along.
+    if strays(&c, core, tol) {
+        return None;
+    }
+    Some((c.oriented(pts), s))
+}
+
+/// The points of closed outline `ring` (its corners, joined by horizontal and vertical
+/// runs) a pixel apart, and where each of its corners is among them.
+fn dense(ring: &[P2]) -> (Vec<P2>, Vec<usize>) {
+    let mut out = Vec::new();
+    let mut at = Vec::with_capacity(ring.len());
+    for (i, &a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        at.push(out.len());
         let len = (b[0] - a[0]).abs().max((b[1] - a[1]).abs());
         let k = len.round().max(1.0) as usize;
-        out.extend((1..=k).map(|t| {
+        out.extend((0..k).map(|t| {
             let t = t as f32 / k as f32;
             [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
         }));
     }
+    (out, at)
+}
+
+/// The points of closed outline `d` from its point `i` to its point `j`, both
+/// included, going on past its end.
+fn span(d: &[P2], i: usize, j: usize) -> Vec<P2> {
+    let n = d.len();
+    (0..=(j + n - i) % n).map(|k| d[(i + k) % n]).collect()
+}
+
+/// A piece of an outline: from its point `from` to its point `to` (indices of a closed
+/// outline; the next piece's `from`), and the curve it follows, when known.
+#[derive(Clone, Copy, Debug)]
+struct Piece {
+    from: usize,
+    to: usize,
+    curve: Option<Curve>,
+}
+
+/// Closed outline `d` (a pixel apart) cut at its points `cuts` (in order), as lines and
+/// arcs: a piece that follows neither is cut where it strays most from its chord, until
+/// its parts do or are too short to tell; then neighbors that one line or arc follows are
+/// joined, the closest fit first; then arcs of one circle get the same. Pieces still
+/// unfitted have `None`.
+fn pieces(d: &[P2], cuts: &[usize], tol: f32) -> Vec<Piece> {
+    let n = d.len();
+    let mut out = Vec::new();
+    let mut todo: Vec<(usize, usize)> = (0..cuts.len())
+        .rev()
+        .map(|k| (cuts[k], cuts[(k + 1) % cuts.len()]))
+        .collect();
+    while let Some((i, j)) = todo.pop() {
+        let pts = span(d, i, j);
+        let curve = fit_piece(&pts, tol).map(|f| f.0);
+        if curve.is_none() && pts.len() >= 2 * MIN_PIECE {
+            let (a, b) = (pts[0], pts[pts.len() - 1]);
+            let far = (1..pts.len() - 1)
+                .max_by(|&x, &y| off_line(pts[x], a, b).total_cmp(&off_line(pts[y], a, b)))
+                .filter(|&k| off_line(pts[k], a, b) > tol);
+            if let Some(k) = far {
+                let m = (i + k) % n;
+                todo.push((m, j));
+                todo.push((i, m));
+                continue;
+            }
+        }
+        out.push(Piece {
+            from: i,
+            to: j,
+            curve,
+        });
+    }
+    // Neighbors joined, while there are more than two pieces; each pair's fit kept, and
+    // only those next to a join fitted again.
+    let pair = |out: &[Piece], k: usize| {
+        let (a, b) = (out[k], out[(k + 1) % out.len()]);
+        let ends = [a, b].map(|p| (p.to + n - p.from) % n);
+        fit_joined(&span(d, a.from, b.to), tol, ends)
+    };
+    let mut fits: Vec<Option<(Curve, f32)>> = (0..out.len()).map(|k| pair(&out, k)).collect();
+    while out.len() > 2 {
+        let m = out.len();
+        let best = (0..m)
+            .filter_map(|k| fits[k].map(|(c, s)| (k, c, s)))
+            .min_by(|x, y| x.2.total_cmp(&y.2));
+        let Some((k, c, _)) = best else { break };
+        let next = (k + 1) % m;
+        out[k] = Piece {
+            from: out[k].from,
+            to: out[next].to,
+            curve: Some(c),
+        };
+        out.remove(next);
+        fits.remove(next);
+        let k = if next == 0 { k - 1 } else { k };
+        let prev = (k + m - 2) % (m - 1);
+        fits[k] = pair(&out, k);
+        fits[prev] = pair(&out, prev);
+    }
+    // Arcs of one circle (a hole's two round sides) on the same one.
+    for a in 0..out.len() {
+        for b in a + 1..out.len() {
+            let (
+                Some(Curve::Arc {
+                    center: c,
+                    radius: r,
+                    ..
+                }),
+                Some(Curve::Arc {
+                    center: e,
+                    radius: s,
+                    ..
+                }),
+            ) = (out[a].curve, out[b].curve)
+            else {
+                continue;
+            };
+            let near = 2.0f32.max(0.01 * r.max(s));
+            if (c[0] - e[0]).hypot(c[1] - e[1]) > near || (r - s).abs() > near {
+                continue;
+            }
+            let (pa, pb) = (
+                span(d, out[a].from, out[a].to),
+                span(d, out[b].from, out[b].to),
+            );
+            let trimmed = |p: &[P2]| p[p.len() / 10..p.len() - p.len() / 10].to_vec();
+            let both: Vec<P2> = [trimmed(&pa), trimmed(&pb)].concat();
+            let Some((center, radius)) = fit_circle(&both) else {
+                continue;
+            };
+            let shared = Curve::Arc {
+                center,
+                radius,
+                way: 1.0,
+            };
+            if spread(&shared, &both) <= tol {
+                out[a].curve = Some(shared.oriented(&pa));
+                out[b].curve = Some(shared.oriented(&pb));
+            }
+        }
+    }
     out
 }
 
-/// The line (a point and its direction) that side `pts` follows: fitted to its middle
-/// half, then again to all its points close to that line, so that the curves of rounded
-/// corners at its ends are left out. `None` for a side too short to tell.
-fn side_line(pts: &[P2]) -> Option<(P2, P2)> {
-    if pts.len() < 8 {
-        return None;
-    }
-    let quarter = pts.len() / 4;
-    let first = fit_line(&pts[quarter..pts.len() - quarter])?;
-    let close: Vec<P2> = pts
+/// Where curves `a` and `b` meet nearest `v`; when they don't meet, or cross at less
+/// than [GRAZING] (a line running into an arc that its fit leaves just short of touching
+/// it), where they come closest.
+fn joint(a: &Curve, b: &Curve, v: P2) -> P2 {
+    let dist = |p: &P2| (p[0] - v[0]).hypot(p[1] - v[1]);
+    let line_arc = |at: P2, dir: P2, c: P2, r: f32| {
+        let t = (c[0] - at[0]) * dir[0] + (c[1] - at[1]) * dir[1];
+        let foot = [at[0] + dir[0] * t, at[1] + dir[1] * t];
+        let h = (c[0] - foot[0]).hypot(c[1] - foot[1]);
+        if h >= r {
+            return vec![foot];
+        }
+        let s = (r * r - h * h).sqrt();
+        vec![
+            [foot[0] + dir[0] * s, foot[1] + dir[1] * s],
+            [foot[0] - dir[0] * s, foot[1] - dir[1] * s],
+        ]
+    };
+    let found: Vec<P2> = match (*a, *b) {
+        (Curve::Line { at: p, dir: d }, Curve::Line { at: q, dir: e }) => {
+            meet((p, d), (q, e)).into_iter().collect()
+        }
+        (Curve::Line { at, dir }, Curve::Arc { center, radius, .. })
+        | (Curve::Arc { center, radius, .. }, Curve::Line { at, dir }) => {
+            line_arc(at, dir, center, radius)
+        }
+        (
+            Curve::Arc {
+                center: c,
+                radius: r,
+                ..
+            },
+            Curve::Arc {
+                center: e,
+                radius: s,
+                ..
+            },
+        ) => {
+            let (dx, dy) = (e[0] - c[0], e[1] - c[1]);
+            let l = dx.hypot(dy);
+            if l < 1e-6 || l > r + s || l < (r - s).abs() {
+                Vec::new()
+            } else {
+                let x = (l * l + r * r - s * s) / (2.0 * l);
+                let y = (r * r - x * x).max(0.0).sqrt();
+                let (ux, uy) = (dx / l, dy / l);
+                let m = [c[0] + ux * x, c[1] + uy * x];
+                vec![
+                    [m[0] - uy * y, m[1] + ux * y],
+                    [m[0] + uy * y, m[1] - ux * y],
+                ]
+            }
+        }
+    };
+    // Crossing at a slant, or about to touch: then where they come closest, about
+    // where their crossings are.
+    let between = |m: P2| {
+        let (p, q) = (a.nearest(m), b.nearest(m));
+        [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0]
+    };
+    let slant = |p: &P2| {
+        let (u, w) = (a.tangent(*p), b.tangent(*p));
+        (u[0] * w[0] + u[1] * w[1]).abs().clamp(0.0, 1.0).acos()
+    };
+    match found
         .iter()
         .copied()
-        .filter(|&p| {
-            off_line(
-                p,
-                first.0,
-                [first.0[0] + first.1[0], first.0[1] + first.1[1]],
-            ) <= 1.5
+        .min_by(|p, q| dist(p).total_cmp(&dist(q)))
+    {
+        Some(p) if slant(&p) >= GRAZING.to_radians() => p,
+        Some(_) => {
+            let n = found.len() as f32;
+            between(
+                found
+                    .iter()
+                    .fold([0.0; 2], |s, p| [s[0] + p[0] / n, s[1] + p[1] / n]),
+            )
+        }
+        None => between(v),
+    }
+}
+
+/// A part of a path: its start, and the control points of the cubic Bezier curve it
+/// follows to the next part's start; none when it goes straight.
+type Segment = (P2, Option<[P2; 2]>);
+
+/// The arc of circle `curve` from its point `a` to its point `b`, the way it goes, as
+/// Bezier curves turning by at most a quarter turn each; straight when `b` comes before
+/// `a` (more than half a turn farther round than the outline it follows, from `from` to
+/// `to`): the pieces' meetings crossed.
+fn arc_segments(curve: &Curve, a: P2, b: P2, [from, to]: [P2; 2]) -> Vec<Segment> {
+    let Curve::Arc {
+        center: c,
+        radius: r,
+        way,
+    } = *curve
+    else {
+        return vec![(a, None)];
+    };
+    let angle = |p: P2| (p[1] - c[1]).atan2(p[0] - c[0]);
+    let a0 = angle(a);
+    let sweep = ((angle(b) - a0) * way).rem_euclid(2.0 * PI);
+    if sweep > ((angle(to) - angle(from)) * way).rem_euclid(2.0 * PI) + PI {
+        return vec![(a, None)];
+    }
+    let m = ((sweep / (PI / 2.0) - 1e-3).ceil() as usize).max(1);
+    let part = sweep / m as f32;
+    let h = 4.0 / 3.0 * (part / 4.0).tan() * r;
+    let at = |t: f32| [c[0] + r * t.cos(), c[1] + r * t.sin()];
+    let tangent = |t: f32| [-t.sin() * way, t.cos() * way];
+    (0..m)
+        .map(|i| {
+            let (t0, t1) = (a0 + way * part * i as f32, a0 + way * part * (i + 1) as f32);
+            let p0 = if i == 0 { a } else { at(t0) };
+            let p1 = if i + 1 == m { b } else { at(t1) };
+            let (u, v) = (tangent(t0), tangent(t1));
+            (
+                p0,
+                Some([
+                    [p0[0] + u[0] * h, p0[1] + u[1] * h],
+                    [p1[0] - v[0] * h, p1[1] - v[1] * h],
+                ]),
+            )
+        })
+        .collect()
+}
+
+/// A rounded corner: where its curve leaves the piece before it, where it meets the
+/// piece after, and its handles from those two points.
+type Rounding = (P2, P2, [P2; 2]);
+
+/// The rounding of corner `p`, where curve `a` (`la` pixels long) meets curve `b` (`lb`
+/// long), at point `k` of closed outline `d`, when the region for which `inside` holds
+/// rounds it; `None` when it is sharp. Its radius is told by how far the outline lies
+/// from the corner along the line halving it; it is kept only when the outline by the
+/// corner follows that curve within `tol`, and more closely than the sharp corner (a
+/// corner misplaced would be rounded by a gap that isn't there).
+fn rounding(
+    d: &[P2],
+    k: usize,
+    p: P2,
+    (a, la): (&Curve, f32),
+    (b, lb): (&Curve, f32),
+    tol: f32,
+    inside: &impl Fn(f32, f32) -> bool,
+) -> Option<Rounding> {
+    let (ta, tb) = (a.tangent(p), b.tangent(p));
+    let turn = (ta[0] * tb[0] + ta[1] * tb[1]).clamp(-1.0, 1.0).acos();
+    if turn < MIN_ROUND_TURN.to_radians() {
+        return None;
+    }
+    let half = 0.5 * (PI - turn);
+    let (bx, by) = (tb[0] - ta[0], tb[1] - ta[1]);
+    let l = bx.hypot(by);
+    if l < 1e-6 {
+        return None;
+    }
+    let bisector = [bx / l, by / l];
+    // Convex (a right turn, the inside on the right): the outline is met going in; a
+    // notch's corner: going out.
+    let convex = ta[0] * tb[1] - ta[1] * tb[0] > 0.0;
+    let reach = 0.5 * la.min(lb);
+    let gap = (1..)
+        .map(|i| i as f32 * 0.25)
+        .take_while(|&t| t <= reach)
+        .find(|&t| inside(p[0] + bisector[0] * t, p[1] + bisector[1] * t) == convex)?
+        - 0.125;
+    // A circle of radius r touching both sides lies r (1 / sin(half) - 1) from the corner.
+    let r = gap / (1.0 / half.sin() - 1.0);
+    // A blunt corner's steps leave a gap of a pixel or so, which would be a large radius:
+    // a gap that small is no rounding.
+    if r < MIN_CORNER_RADIUS || gap < MIN_CORNER_GAP {
+        return None;
+    }
+    // Where the curve meets the sides; short of half of either, so that two rounded
+    // corners on a short side don't meet in one point.
+    let along = (r / half.tan()).min(reach - 0.5);
+    let r = along * half.tan();
+    let (start, end) = (a.step(p, -along), b.step(p, along));
+    // The outline between where the curve meets the sides (seen from its center).
+    let c = [
+        p[0] + bisector[0] * r / half.sin(),
+        p[1] + bisector[1] * r / half.sin(),
+    ];
+    let cross = |x: P2, y: P2| (x[0] - c[0]) * (y[1] - c[1]) - (x[1] - c[1]) * (y[0] - c[0]);
+    let side = cross(start, end).signum();
+    let n = d.len();
+    let w = ((1.5 * along) as usize + 3).min(n / 2);
+    let (mut round, mut sharp, mut count) = (0.0, 0.0, 0usize);
+    for i in 0..=2 * w {
+        let q = d[(k + n + i - w) % n];
+        if cross(start, q) * side < 0.0 || cross(q, end) * side < 0.0 {
+            continue;
+        }
+        round += ((q[0] - c[0]).hypot(q[1] - c[1]) - r).abs();
+        sharp += a.off(q).min(b.off(q));
+        count += 1;
+    }
+    if count < 2 || round > sharp || round > tol * count as f32 {
+        return None;
+    }
+    // Handles for a circle's arc turning by turn.
+    let h = 4.0 / 3.0 * (turn / 4.0).tan() * r;
+    let (hs, he) = (a.tangent(start), b.tangent(end));
+    Some((
+        start,
+        end,
+        [[hs[0] * h, hs[1] * h], [-he[0] * h, -he[1] * h]],
+    ))
+}
+
+/// Closed outline `d` (a pixel apart) cut in `pieces`, as a path: its points (where the
+/// pieces meet, or where a rounded corner's curve meets them) and their handles (see
+/// [Traced::handles]). A short piece whose neighbors meet by it is left out (a rounded
+/// corner's middle); one not fitted is straight. Each corner is where the curves of its
+/// pieces meet, when the outline passes within `reach` of it near where they were cut
+/// (else where they were cut); a corner the region for which `inside` holds rounds is
+/// rounded (see [rounding]).
+fn path(
+    d: &[P2],
+    pieces: &[Piece],
+    tol: f32,
+    reach: f32,
+    inside: impl Fn(f32, f32) -> bool,
+) -> (Vec<P2>, Vec<[P2; 2]>) {
+    let n = d.len();
+    let len = |p: &Piece| (p.to + n - p.from) % n;
+    let dist = |p: P2, q: P2| (p[0] - q[0]).hypot(p[1] - q[1]);
+    let mut pieces = pieces.to_vec();
+    // Short pieces left out when their neighbors meet by them: a rounded corner's middle,
+    // which the corner's rounding then follows.
+    while pieces.len() > 3 {
+        let m = pieces.len();
+        let short = (0..m).find(|&k| {
+            let (a, p, b) = (pieces[(k + m - 1) % m], pieces[k], pieces[(k + 1) % m]);
+            let (Some(ca), Some(cb)) = (a.curve, b.curve) else {
+                return false;
+            };
+            if len(&p) > 3 * MIN_PIECE {
+                return false;
+            }
+            // Turning, from one neighbor to it and on to the other, the same way as
+            // they do, and less.
+            let (s, e) = (d[p.from], d[p.to]);
+            let l = dist(s, e).max(1e-6);
+            let tp = [(e[0] - s[0]) / l, (e[1] - s[1]) / l];
+            let (ta, tb) = (ca.tangent(s), cb.tangent(e));
+            let cross = |u: P2, v: P2| u[0] * v[1] - u[1] * v[0];
+            let whole = cross(ta, tb);
+            if cross(ta, tp) * whole <= 0.0 || cross(tp, tb) * whole <= 0.0 {
+                return false;
+            }
+            // Meeting (not only coming close) by it.
+            let mid = d[(p.from + len(&p) / 2) % n];
+            let j = joint(&ca, &cb, mid);
+            ca.off(j).max(cb.off(j)) <= tol && dist(j, mid) <= 0.5 * len(&p) as f32 + 2.0
+        });
+        let Some(k) = short else { break };
+        let mid = (pieces[k].from + len(&pieces[k]) / 2) % n;
+        pieces[(k + m - 1) % m].to = mid;
+        pieces[(k + 1) % m].from = mid;
+        pieces.remove(k);
+    }
+    // The others straight, from end to end.
+    let curves: Vec<Curve> = (pieces.iter())
+        .map(|p| {
+            p.curve.unwrap_or_else(|| {
+                let (a, b) = (d[p.from], d[p.to]);
+                let l = dist(a, b).max(1e-6);
+                Curve::Line {
+                    at: a,
+                    dir: [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
+                }
+            })
         })
         .collect();
-    fit_line(&close).or(Some(first))
+    let m = pieces.len();
+    // Where the curves meet, when the outline passes within reach of it, about where
+    // they were cut (a rounded corner's outline passes it by).
+    let corners: Vec<P2> = (0..m)
+        .map(|k| {
+            let at = pieces[k].from;
+            let p = joint(&curves[(k + m - 1) % m], &curves[k], d[at]);
+            let w = ((2.0 * reach) as usize + MIN_PIECE).min(n / 2);
+            let near = (0..=2 * w)
+                .map(|i| dist(p, d[(at + n + i - w) % n]))
+                .fold(f32::MAX, f32::min);
+            if near <= reach { p } else { d[at] }
+        })
+        .collect();
+    let roundings: Vec<Option<Rounding>> = (0..m)
+        .map(|k| {
+            let j = (k + m - 1) % m;
+            rounding(
+                d,
+                pieces[k].from,
+                corners[k],
+                (&curves[j], len(&pieces[j]) as f32),
+                (&curves[k], len(&pieces[k]) as f32),
+                tol,
+                &inside,
+            )
+        })
+        .collect();
+    let mut segments: Vec<Segment> = Vec::new();
+    for k in 0..m {
+        let next = (k + 1) % m;
+        let start = roundings[k].map_or(corners[k], |r| r.1);
+        let end = roundings[next].map_or(corners[next], |r| r.0);
+        match curves[k] {
+            Curve::Line { .. } => segments.push((start, None)),
+            arc => {
+                let ends = [d[pieces[k].from], d[pieces[k].to]];
+                segments.extend(arc_segments(&arc, start, end, ends));
+            }
+        }
+        if let Some((a, b, [ha, hb])) = roundings[next] {
+            let controls = [[a[0] + ha[0], a[1] + ha[1]], [b[0] + hb[0], b[1] + hb[1]]];
+            segments.push((a, Some(controls)));
+        }
+    }
+    let s = segments.len();
+    let points: Vec<P2> = segments.iter().map(|s| s.0).collect();
+    let mut handles: Vec<[P2; 2]> = (0..s)
+        .map(|i| {
+            let p = segments[i].0;
+            let from = |c: P2| [c[0] - p[0], c[1] - p[1]];
+            let into = segments[(i + s - 1) % s].1.map_or([0.0; 2], |c| from(c[1]));
+            let out = segments[i].1.map_or([0.0; 2], |c| from(c[0]));
+            [into, out]
+        })
+        .collect();
+    if handles.iter().flatten().all(|h| *h == [0.0; 2]) {
+        handles.clear();
+    }
+    (points, handles)
 }
 
 /// The line closest to `pts` (least squares across it): its point at their mean and its
@@ -1767,10 +2449,15 @@ fn meet(a: (P2, P2), b: (P2, P2)) -> Option<P2> {
     Some([p[0] + d[0] * t, p[1] + d[1] * t])
 }
 
-/// The polygon traced around the pixels of box `b` for which `inside` holds, with few
-/// corners (a pixel's steps along a slant, and slight curves, are made straight), and the
-/// rounded rectangle of its box; `None` when it has fewer than three corners.
-fn trace(b: [usize; 4], inside: impl Fn(usize, usize) -> bool) -> Option<Traced> {
+/// The outline traced around the pixels of box `b` for which `inside` holds, as straight
+/// lines and circle's arcs (a pixel's steps along a slant made straight), its corners
+/// where they meet, rounded where the region rounds them; and the rounded rectangle of
+/// its box. `None` when it has fewer than three points.
+fn trace(
+    b: [usize; 4],
+    inside: impl Fn(usize, usize) -> bool,
+    tolerance: Option<f32>,
+) -> Option<Traced> {
     let ring: Vec<P2> = boundary(b, &inside)
         .into_iter()
         .map(|p| [p[0] as f32, p[1] as f32])
@@ -1779,7 +2466,13 @@ fn trace(b: [usize; 4], inside: impl Fn(usize, usize) -> bool) -> Option<Traced>
         return None;
     }
     let (w, h) = ((b[2] - b[0] + 1) as f32, (b[3] - b[1] + 1) as f32);
+    // A pixel's steps, and a scan's rough edge, stray from the line or arc they follow:
+    // by `tolerance` (from a pixel, when it is less or no number, to a share of the size),
+    // else by a share of the size.
     let eps = (TRACE_TOLERANCE * w.max(h)).max(1.0);
+    let auto = (0.25 * eps).clamp(1.25, 3.0);
+    let most = (MAX_TRACE_SHARE * w.max(h)).max(MIN_TRACE_TOLERANCE);
+    let tol = tolerance.map_or(auto, |t| t.max(MIN_TRACE_TOLERANCE).min(most));
     // Start at the point farthest from the box's center: on a corner (partway round it
     // when it is rounded), as the start is kept.
     let mid = [b[0] as f32 + w / 2.0, b[1] as f32 + h / 2.0];
@@ -1809,14 +2502,32 @@ fn trace(b: [usize; 4], inside: impl Fn(usize, usize) -> bool) -> Option<Traced>
     if points.len() < 3 {
         return None;
     }
-    let points = straightened(&ring, &points, eps);
-    let (points, handles) = rounded(&points, |x, y| {
+    // Where each corner kept is among the outline's points a pixel apart.
+    let (d, at) = dense(&ring);
+    let mut cuts = Vec::with_capacity(points.len());
+    let mut from = 0;
+    for p in &points {
+        let i = (from..ring.len()).find(|&i| ring[i] == *p)?;
+        cuts.push(at[i]);
+        from = i + 1;
+    }
+    let inside_box = |x: f32, y: f32| {
         x >= b[0] as f32
             && y >= b[1] as f32
             && x < (b[2] + 1) as f32
             && y < (b[3] + 1) as f32
             && inside(x as usize, y as usize)
-    });
+    };
+    let traced = |tol: f32| path(&d, &pieces(&d, &cuts, tol), tol, 3.0 * eps, inside_box);
+    let (mut points, mut handles) = traced(tol);
+    // Too few points within the tolerance given (lines and arcs joined round): by the
+    // size's.
+    if points.len() < 3 && tol != auto {
+        (points, handles) = traced(auto);
+    }
+    if points.len() < 3 {
+        return None;
+    }
     let center = [b[0] as f32 + w / 2.0, b[1] as f32 + h / 2.0];
     let radius = corner_radius(b, &inside);
     Some(Traced {
@@ -2153,14 +2864,16 @@ pub fn panel_center(image: &[u8], at: &Placement) -> Result<P2, Problem> {
     Ok(at.to_page.apply([mid[0] * k[0], mid[1] * k[1]]))
 }
 
-/// The shapes on a grayscale image at `px_per_mm`, in pixels; fails with what makes it
-/// unfit (see the module's description). Says how far it is in `progress` (from
-/// [READ_SHARE] to 1), and stops once it is canceled there.
+/// The shapes on a grayscale image at `px_per_mm`, in pixels, outlines traced within
+/// `tolerance`; fails with what makes it unfit (see the module's description). Says how far
+/// it is in `progress` (from [READ_SHARE] to 1), and stops once it is canceled there.
 fn detect_gray_with(
     img: &GrayImage,
     px_per_mm: f32,
+    tolerance: Tolerance,
     progress: &Steps,
 ) -> Result<Detection, Problem> {
+    let tolerance = tolerance.mm().map(|mm| mm * px_per_mm);
     let (w, h) = (img.width() as usize, img.height() as usize);
     if w.min(h) < MIN_SIDE {
         return Err(Problem::TooSmall);
@@ -2215,7 +2928,8 @@ fn detect_gray_with(
     if let Some(o) = &mut out.outline {
         *o = grow(*o, outline_grown);
     } else {
-        out.outline_traced = trace(outline_box, outline_in).map(|t| grow_traced(t, outline_grown));
+        out.outline_traced =
+            trace(outline_box, outline_in, tolerance).map(|t| grow_traced(t, outline_grown));
     }
     let min_hole = (MIN_HOLE_MM * px_per_mm).max(4.0) as usize;
     let count = closed.len().max(1) as f32;
@@ -2264,7 +2978,7 @@ fn detect_gray_with(
         }
         match fit(b, in_hole) {
             Some(f) => out.holes.push(grow(f, line_width(r))),
-            None => match trace(b, in_hole) {
+            None => match trace(b, in_hole, tolerance) {
                 Some(t) => out.traced.push(grow_traced(t, line_width(r))),
                 None => out.unrecognized += 1,
             },
@@ -2278,7 +2992,7 @@ fn detect_gray_with(
 /// [detect_gray_with], without progress.
 #[cfg(test)]
 pub fn detect_gray(img: &GrayImage, px_per_mm: f32) -> Result<Detection, Problem> {
-    detect_gray_with(img, px_per_mm, &Steps::new(&()))
+    detect_gray_with(img, px_per_mm, Tolerance::Auto, &Steps::new(&()))
 }
 
 /// A PNG of a dark plate with holes (see `sample::plate`), for other modules' tests.
@@ -2859,6 +3573,239 @@ mod tests {
                 "no point at {c:?}: {t:?}"
             );
         }
+    }
+
+    /// The point at `t` of the curve of polygon `t` from its point `i` to the next.
+    fn along_curve(t: &Traced, i: usize, s: f32) -> P2 {
+        let n = t.points.len();
+        let (a, b) = (t.points[i], t.points[(i + 1) % n]);
+        let h = |j: usize, k: usize| t.handles.get(j).map_or([0.0; 2], |h| h[k]);
+        let (out, into) = (h(i, 1), h((i + 1) % n, 0));
+        let c = [
+            a,
+            [a[0] + out[0], a[1] + out[1]],
+            [b[0] + into[0], b[1] + into[1]],
+            b,
+        ];
+        let u = 1.0 - s;
+        let w = [u * u * u, 3.0 * u * u * s, 3.0 * u * s * s, s * s * s];
+        [0, 1].map(|k| (0..4).map(|j| w[j] * c[j][k]).sum())
+    }
+
+    /// Whether polygon `t` has a point within `tol` of `p`, and its index.
+    fn point_at(t: &Traced, p: P2, tol: f32) -> Option<usize> {
+        t.points
+            .iter()
+            .position(|q| close(q[0], p[0], tol) && close(q[1], p[1], tol))
+    }
+
+    #[test]
+    fn a_traced_outline_is_as_close_to_its_edge_as_its_tolerance() {
+        // A panel, its top left corner cut off, whose bottom edge waves (at 10 px/mm): 20 px
+        // either way, 314 px long.
+        let wave = |x: f32| 380.0 + 20.0 * (x / 50.0).sin();
+        let img = image(800, 600, |x, y| {
+            (40.0..760.0).contains(&x) && y >= 40.0 && x + y >= 300.0 && y < wave(x)
+        });
+        let traced = |tolerance| {
+            let found = detect_gray_with(&img, 10.0, tolerance, &Steps::new(&())).unwrap();
+            found.outline_traced.expect("a traced outline")
+        };
+        let mut counts = Vec::new();
+        for (tolerance, px) in [
+            (Tolerance::Coarse, 5.0),
+            (Tolerance::Fine, 2.0),
+            (Tolerance::Finest, 1.0),
+            (Tolerance::Ultra, 1.0),
+            (Tolerance::Mm(-1.0), 1.0),
+        ] {
+            let t = traced(tolerance);
+            // Along the bottom (a wave, not lines and arcs), the path keeps about within its
+            // tolerance of the edge (and its pixels' steps) on the whole, and nowhere
+            // strays by much more than twice as much.
+            let offs: Vec<f32> = (0..t.points.len())
+                .flat_map(|i| (0..8).map(move |k| (i, k as f32 / 8.0)))
+                .map(|(i, s)| along_curve(&t, i, s))
+                .filter(|p| p[1] > 300.0 && (60.0..740.0).contains(&p[0]))
+                .map(|p| (p[1] - wave(p[0])).abs())
+                .collect();
+            let mean = offs.iter().sum::<f32>() / offs.len() as f32;
+            let max = offs.iter().copied().fold(0.0, f32::max);
+            assert!(
+                mean <= px + 1.0 && max <= 2.0 * px + 3.0,
+                "{tolerance:?}: {mean} {max}: {t:?}"
+            );
+            counts.push(t.points.len());
+        }
+        // The finer, the more points.
+        assert!(counts.windows(2).all(|w| w[0] <= w[1]), "{counts:?}");
+        assert!(counts[0] < counts[2], "{counts:?}");
+        // Far too large, or no number: still the panel's outline, of lines and arcs.
+        for tolerance in [
+            Tolerance::Mm(50.0),
+            Tolerance::Mm(f32::INFINITY),
+            Tolerance::Mm(f32::NAN),
+        ] {
+            assert!(traced(tolerance).points.len() >= 3);
+        }
+        // By default, as without a tolerance.
+        let auto = detect_gray(&img, 10.0).unwrap().outline_traced.unwrap();
+        assert_eq!(traced(Tolerance::Auto).points, auto.points);
+        assert_eq!(Tolerance::Fine.mm(), Some(0.2));
+        assert_eq!(
+            Options::default()
+                .with_tolerance(Tolerance::Mm(0.3))
+                .tolerance,
+            Tolerance::Mm(0.3)
+        );
+    }
+
+    #[test]
+    fn a_window_traced_is_its_straight_sides_and_one_circle() {
+        // A hole joining a 300 × 500 px rectangle and a circle of 220 px on its center:
+        // the circle's arcs meet the long sides at 400 ± 161.
+        let (c, r) = ([400.0, 400.0], 220.0);
+        let img = image(800, 800, |x, y| {
+            let hole = in_rect(x, y, [250.0, 150.0, 550.0, 650.0]) || in_circle(x, y, c, 2.0 * r);
+            in_rect(x, y, [40.0, 40.0, 760.0, 760.0]) && !hole
+        });
+        let found = detect_gray(&img, 4.0).unwrap();
+        assert_eq!(found.traced.len(), 1, "{found:?}");
+        let t = &found.traced[0];
+        let dy = (r * r - 150.0f32 * 150.0).sqrt();
+        // The rectangle's corners: sharp, no handles.
+        for p in [
+            [250.0, 150.0],
+            [550.0, 150.0],
+            [550.0, 650.0],
+            [250.0, 650.0],
+        ] {
+            let i = point_at(t, p, 1.0).unwrap_or_else(|| panic!("no corner at {p:?}: {t:?}"));
+            assert!(
+                t.handles.is_empty() || t.handles[i] == [[0.0; 2]; 2],
+                "{t:?}"
+            );
+        }
+        // Where the sides meet the arcs: sharp too, a side's handle none and the arc's
+        // along the circle.
+        for p in [
+            [550.0, 400.0 - dy],
+            [550.0, 400.0 + dy],
+            [250.0, 400.0 + dy],
+            [250.0, 400.0 - dy],
+        ] {
+            let i = point_at(t, p, 1.0).unwrap_or_else(|| panic!("no join at {p:?}: {t:?}"));
+            let [into, out] = t.handles[i];
+            assert!((into == [0.0; 2]) != (out == [0.0; 2]), "{t:?}");
+        }
+        // Ten points: four corners, four joins, and each arc's middle (two quarters).
+        assert_eq!(t.points.len(), 10, "{t:?}");
+        // Every curve is of the one circle, both arcs on the same center.
+        let n = t.points.len();
+        for i in 0..n {
+            if t.handles[i][1] == [0.0; 2] {
+                continue;
+            }
+            for s in [0.0, 0.25, 0.5, 0.75] {
+                let p = along_curve(t, i, s);
+                let d = (p[0] - c[0]).hypot(p[1] - c[1]);
+                assert!(close(d, r, 0.75), "{p:?} at {d} from the center: {t:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_circle_cut_by_a_chord_is_one_arc_with_sharp_corners() {
+        // A plate: a circle of 330 px cut flat 200 px above its center.
+        let (c, r) = ([400.0, 430.0], 330.0);
+        let img = image(800, 800, |x, y| in_circle(x, y, c, 2.0 * r) && y >= 230.0);
+        let found = detect_gray(&img, 4.0).unwrap();
+        let t = found.outline_traced.expect("a traced outline");
+        let dx = (r * r - 200.0f32 * 200.0).sqrt();
+        let corners = [[400.0 - dx, 230.0], [400.0 + dx, 230.0]];
+        for p in corners {
+            let i = point_at(&t, p, 1.0).unwrap_or_else(|| panic!("no corner at {p:?}: {t:?}"));
+            // The flat side's handle none: no rounding.
+            assert!(t.handles[i].contains(&[0.0; 2]), "{t:?}");
+        }
+        // The arc turns by 255°: three Bezier curves, all on the circle.
+        assert_eq!(t.points.len(), 4, "{t:?}");
+        for i in 0..t.points.len() {
+            if t.handles[i][1] == [0.0; 2] {
+                continue;
+            }
+            for s in [0.0, 0.25, 0.5, 0.75] {
+                let p = along_curve(&t, i, s);
+                let d = (p[0] - c[0]).hypot(p[1] - c[1]);
+                assert!(close(d, r, 0.75), "{p:?} at {d} from the center: {t:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn lines_and_arcs_are_fitted_and_meet() {
+        // Points of a circle, then of a line.
+        let arc: Vec<P2> = (0..40)
+            .map(|i| {
+                let a = i as f32 * 0.05;
+                [10.0 + 50.0 * a.cos(), 20.0 + 50.0 * a.sin()]
+            })
+            .collect();
+        let (center, radius) = fit_circle(&arc).unwrap();
+        assert!(
+            close(center[0], 10.0, 1e-2)
+                && close(center[1], 20.0, 1e-2)
+                && close(radius, 50.0, 1e-2)
+        );
+        let line: Vec<P2> = (0..20).map(|i| [i as f32, 5.0]).collect();
+        assert!(fit_circle(&line).is_none());
+        assert!(fit_circle(&line[..2]).is_none());
+        assert!(fit_piece(&line[..4], 1.0).is_none());
+        let Some((Curve::Arc { way, .. }, _)) = fit_piece(&arc, 1.0) else {
+            panic!("not an arc");
+        };
+        assert_eq!(way, 1.0);
+        let back: Vec<P2> = arc.iter().rev().copied().collect();
+        assert!(matches!(fit_piece(&back, 1.0), Some((Curve::Arc { way, .. }, _)) if way == -1.0));
+        assert!(
+            matches!(fit_piece(&line, 1.0), Some((Curve::Line { dir, .. }, _)) if dir == [1.0, 0.0])
+        );
+        // A line and a circle crossing, touching, and missing each other.
+        let flat = Curve::Line {
+            at: [0.0, 0.0],
+            dir: [1.0, 0.0],
+        };
+        let round = |y: f32, r: f32| Curve::Arc {
+            center: [0.0, y],
+            radius: r,
+            way: 1.0,
+        };
+        let p = joint(&flat, &round(3.0, 5.0), [5.0, 0.0]);
+        assert!(close(p[0], 4.0, 1e-4) && close(p[1], 0.0, 1e-4), "{p:?}");
+        let p = joint(&flat, &round(5.0, 4.9), [1.0, 0.0]);
+        assert!(close(p[0], 0.0, 1e-3) && close(p[1], 0.05, 1e-3), "{p:?}");
+        let p = joint(&round(5.0, 5.0), &flat, [0.0, 0.0]);
+        assert!(close(p[0], 0.0, 1e-3) && close(p[1], 0.0, 1e-3), "{p:?}");
+        // Two circles crossing; apart; one line along another.
+        let p = joint(&round(0.0, 5.0), &round(8.0, 5.0), [3.0, 4.0]);
+        assert!(close(p[0], 3.0, 1e-3) && close(p[1], 4.0, 1e-3), "{p:?}");
+        let p = joint(&round(0.0, 2.0), &round(8.0, 2.0), [0.0, 4.0]);
+        assert!(close(p[0], 0.0, 1e-3) && close(p[1], 4.0, 1e-3), "{p:?}");
+        let along = Curve::Line {
+            at: [0.0, 1.0],
+            dir: [1.0, 0.0],
+        };
+        let p = joint(&flat, &along, [2.0, 3.0]);
+        assert!(close(p[0], 2.0, 1e-4) && close(p[1], 0.5, 1e-4), "{p:?}");
+        // A whole quarter of a circle, drawn as one Bezier curve; a line as itself.
+        let ends = [[10.0, 0.0], [0.0, 10.0]];
+        let quarter = arc_segments(&round(0.0, 10.0), [10.0, 0.0], [0.0, 10.0], ends);
+        assert_eq!(quarter.len(), 1);
+        let line = arc_segments(&flat, [1.0, 0.0], [2.0, 0.0], ends);
+        assert_eq!(line, vec![([1.0, 0.0], None)]);
+        // Ends crossed (the end a little before the start): straight, not round the circle.
+        let crossed = arc_segments(&round(0.0, 10.0), [0.0, 10.0], [0.1, 9.99], ends);
+        assert_eq!(crossed, vec![([0.0, 10.0], None)]);
     }
 
     #[test]

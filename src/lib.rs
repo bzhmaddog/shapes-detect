@@ -8,9 +8,9 @@ mod progress;
 mod svg;
 
 pub use detect::{
-    Choice, Dim, IMAGE_EXTENSIONS, MAX_DETECT_SIDE, MIN_HOLE_MM, MIN_PX_PER_MM, MIN_SIDE, Placed,
-    Problem, Shapes, detect_with, ellipse_of, group, group_exact, group_typed, panel_center,
-    rounded_rect_of,
+    Choice, Dim, IMAGE_EXTENSIONS, MAX_DETECT_SIDE, MIN_HOLE_MM, MIN_PX_PER_MM, MIN_SIDE, Options,
+    Placed, Problem, Shapes, Tolerance, detect_with, ellipse_of, group, group_exact, group_typed,
+    panel_center, rounded_rect_of,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use detect::{plate_png, sample_plate_png};
@@ -20,9 +20,9 @@ pub use progress::{Progress, Step};
 pub use svg::to_svg;
 
 /// The shapes on `image` (a PNG or JPEG file), placed by `at`; fails with what makes the
-/// image unfit. [detect_with], without progress.
+/// image unfit. [detect_with], with the default [Options] and without progress.
 pub fn detect(image: &[u8], at: &Placement) -> Result<Shapes, Problem> {
-    detect_with(image, at, &())
+    detect_with(image, at, &Options::default(), &())
 }
 
 /// The outline and holes to write, as they are: the choices left replaced by their
@@ -98,7 +98,7 @@ mod tests {
     fn progress_goes_through_the_steps_and_stops_when_canceled() {
         let at = Placement::image([0.25; 2]);
         let progress = Recorded::default();
-        assert!(detect_with(&sample_plate_png(), &at, &progress).is_ok());
+        assert!(detect_with(&sample_plate_png(), &at, &Options::default(), &progress).is_ok());
         let steps = progress.steps.take();
         assert_eq!(steps.first(), Some(&(Step::Reading, 0.0)));
         // Each step once, in order, and the fractions growing.
@@ -110,7 +110,7 @@ mod tests {
         assert!(last > 0.9, "{last}");
         progress.canceled.set(true);
         assert_eq!(
-            detect_with(&sample_plate_png(), &at, &progress),
+            detect_with(&sample_plate_png(), &at, &Options::default(), &progress),
             Err(Problem::Canceled)
         );
     }

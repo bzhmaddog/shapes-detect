@@ -14,7 +14,7 @@ as shapes (rectangles, rounded rectangles, circles, ellipses, polygons) in mm.
 ## Use
 
 ```toml
-shapes-detect = { git = "https://github.com/bzhmaddog/shapes-detect", tag = "v0.1.0" }
+shapes-detect = { git = "https://github.com/bzhmaddog/shapes-detect", tag = "v0.2.0" }
 ```
 
 ```rust
@@ -30,8 +30,22 @@ std::fs::write("panel.svg", to_svg(&shapes))?;
 std::fs::write("panel.dxf", to_dxf(&shapes))?;
 ```
 
-`cargo run --release --example vectorize <image> <dpi> <out-stem>` does this and prints
-the choices.
+Outlines that are neither circles, ellipses nor rounded rectangles are traced as
+polygons of straight lines and circle's arcs. How closely they follow the image is
+`Tolerance`: by default by each outline's size, else in mm, the same for a large
+outline and a small hole (`Coarse` 0.5 mm, `Fine` 0.2, `Finest` 0.1, `Ultra` 0.05, or
+`Mm(x)`); the finer, the more points.
+
+```rust
+use shapes_detect::{Options, Placement, Tolerance, detect_with};
+
+let options = Options::default().with_tolerance(Tolerance::Fine);
+// `&()`: no progress reported.
+let shapes = detect_with(&image, &Placement::dpi(300.0), &options, &())?;
+```
+
+`cargo run --release --example vectorize <image> <dpi> <out-stem> [tolerance]` does this
+and prints the choices; the tolerance is `coarse`, `fine`, `finest`, `ultra` or in mm.
 
 ## Testing
 

@@ -48,6 +48,11 @@ enum Kind {
     },
     /// A polygon described only in words (a keyhole): any polygon will do.
     Described,
+    /// An outline of straight lines and circle's arcs, as points along it (a closed
+    /// ring).
+    Path {
+        ring: Vec<P2>,
+    },
 }
 
 /// Corners `points` (a closed polygon) rounded by `outward` where the polygon turns
@@ -68,6 +73,41 @@ fn rounded_corners(points: &[P2], outward: f32, inward: f32) -> Vec<Corner> {
             (p, if turn * area > 0.0 { outward } else { inward })
         })
         .collect()
+}
+
+/// The points along a path read from `v` (see [Kind::Path]): from its `start` through
+/// each of its `parts`' `to`, straight, or clockwise on the image (y down) round the
+/// part's `center` when it has one, a degree apart; closed.
+fn path_ring(v: &Value) -> Vec<P2> {
+    let mut ring = vec![pair(&v["start"])];
+    for part in v["parts"].as_array().into_iter().flatten() {
+        let (from, to) = (ring[ring.len() - 1], pair(&part["to"]));
+        if part["center"].is_array() {
+            let c = pair(&part["center"]);
+            let r = (from[0] - c[0]).hypot(from[1] - c[1]);
+            let angle = |p: P2| (p[1] - c[1]).atan2(p[0] - c[0]);
+            let a0 = angle(from);
+            let sweep = (angle(to) - a0).rem_euclid(2.0 * PI);
+            let steps = (sweep.to_degrees().ceil() as usize).max(1);
+            ring.extend((1..steps).map(|i| {
+                let a = a0 + sweep * i as f32 / steps as f32;
+                [c[0] + r * a.cos(), c[1] + r * a.sin()]
+            }));
+        }
+        ring.push(to);
+    }
+    ring
+}
+
+/// How far the points of polygon `a` stray from polygon `b` (two rings), at most.
+fn apart(a: &[P2], b: &[P2]) -> f32 {
+    a.iter()
+        .map(|p| {
+            (b.windows(2))
+                .map(|w| off_segment(*p, w[0], w[1]))
+                .fold(f32::INFINITY, f32::min)
+        })
+        .fold(0.0, f32::max)
 }
 
 impl Expected {
@@ -104,6 +144,12 @@ impl Expected {
                 (Kind::Polygon { corners }, mid)
             }
             "polygon" | "polygon (rounded)" => (Kind::Described, at),
+            "path" => {
+                let ring = path_ring(v);
+                let (lo, hi) = bounds_of(&ring);
+                let mid = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+                (Kind::Path { ring }, mid)
+            }
             other => panic!("unknown kind {other}"),
         };
         let label = kind.label();
@@ -125,6 +171,10 @@ impl Expected {
                 (hi[0] - lo[0]).min(hi[1] - lo[1])
             }
             Kind::Described => 16.0,
+            Kind::Path { ring } => {
+                let (lo, hi) = bounds_of(ring);
+                (hi[0] - lo[0]).min(hi[1] - lo[1])
+            }
         };
         (size / 2.0).max(1.0)
     }
@@ -141,6 +191,7 @@ impl Kind {
                 format!("polygon {}c {round}r", corners.len())
             }
             Kind::Described => "polygon".into(),
+            Kind::Path { .. } => "path".into(),
         }
     }
 }
@@ -237,6 +288,12 @@ fn error(e: &Expected, p: &Placed, origin: P2) -> Option<(f32, f32)> {
             corners_error(corners, &corners_of(points, handles), origin)
         }
         (Kind::Described, Placed::Polygon { .. }) => 0.0,
+        (Kind::Path { ring }, Placed::Polygon { .. }) => {
+            let found: Vec<P2> = (p.outline().iter())
+                .map(|q| [q[0] - origin[0], q[1] - origin[1]])
+                .collect();
+            apart(ring, &found).max(apart(&found, ring))
+        }
         _ => return None,
     };
     Some((size_err, off))
@@ -552,8 +609,8 @@ fn notched_outline(v: &Value) -> Expected {
     }
 }
 
-/// Every sheet: the all-in-one sheet, the outline variants, the scanned panels, then the
-/// bleed and crop mark scenarios.
+/// Every sheet: the all-in-one sheet, the outline variants, the scanned panels, the router
+/// plate, then the bleed and crop mark scenarios.
 fn sheets() -> Vec<Sheet> {
     let all = json("detect_all_in_one_expected_values.json");
     let margin = num(&all["margin_mm"]);
@@ -593,6 +650,19 @@ fn sheets() -> Vec<Sheet> {
             holes: holes(&panel["holes"]),
         });
     }
+    // A scanned plate whose outline and window are straight lines and circle's arcs.
+    let plate = json("detect_router_plate_expected_values.json");
+    let px = pair(&plate["image_px"]);
+    let mm_per_px = num(&plate["mm_per_px"]);
+    let mut outline = Expected::read(&plate["outline"]);
+    outline.name = "outline".into();
+    out.push(Sheet {
+        file: plate["file"].as_str().unwrap().into(),
+        image_mm: [px[0] * mm_per_px, px[1] * mm_per_px],
+        origin: [0.0, 0.0],
+        outline,
+        holes: holes(&plate["holes"]),
+    });
     // Panels with bleed, safe-zone and crop mark lines around or inside them, which are
     // no part of the outline.
     for name in [
