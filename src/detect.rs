@@ -2834,8 +2834,9 @@ fn panel_of(regions: &[Region], w: usize, h: usize) -> Result<&Region, Problem> 
         .ok_or(Problem::NoPanel)
 }
 
-/// Largest width or height of the image the panel is centered by (see [panel_center]):
-/// quick enough to run at a click, a pixel under 0.15 mm across 300 mm.
+/// Largest width or height of the image the outer shape is found on (see [on_outer_shape]),
+/// but for a long strip's: quick enough to run at a click, a pixel under 0.15 mm across
+/// 300 mm.
 const CENTER_SIDE: u32 = 2048;
 
 /// The middle of the panel on `image` (a PNG or JPEG file), placed by `at`: the middle of the box
@@ -2843,29 +2844,78 @@ const CENTER_SIDE: u32 = 2048;
 /// plate), wherever it lies in the image. Read from any image: a scan, or a
 /// drawing as rendered.
 pub fn panel_center(image: &[u8], at: &Placement) -> Result<P2, Problem> {
+    on_outer_shape(image, at, |b, _, _| {
+        // Pixel b[0] spans b[0] to b[0] + 1: the box's middle.
+        [
+            (b[0] + b[2] + 1) as f32 / 2.0,
+            (b[1] + b[3] + 1) as f32 / 2.0,
+        ]
+    })
+    .map(|(mid, place)| place(mid))
+}
+
+/// The edge of the outer shape on `image` (a PNG or JPEG file), placed by `at`, as found,
+/// before any shape is fitted to it: the corners of its pixels' edges, in order round it,
+/// clockwise on the image. Found as [panel_center] finds it, on the image reduced likewise.
+/// A drawing's is the outer edge of its line, where [detect_with] gives the line's middle;
+/// a line that doesn't close is [Problem::NoPanel].
+pub fn outline_points(image: &[u8], at: &Placement) -> Result<Vec<P2>, Problem> {
+    let (ring, place) =
+        on_outer_shape(image, at, |b, own, closed| closed.then(|| boundary(b, own)))?;
+    let ring = ring.ok_or(Problem::NoPanel)?;
+    Ok(ring.iter().map(|p| place(p.map(|v| v as f32))).collect())
+}
+
+/// What `read` gives for the outer shape on `image`, from its box, which pixels are its
+/// own and whether it is closed (solid, or lines closing in a panel's inside), on the image
+/// reduced to [CENTER_SIDE]; and what places a point of that reduced image as `at` says.
+fn on_outer_shape<T, R>(
+    image: &[u8],
+    at: &Placement,
+    read: R,
+) -> Result<(T, impl Fn(P2) -> P2 + use<T, R>), Problem>
+where
+    R: FnOnce([usize; 4], &dyn Fn(usize, usize) -> bool, bool) -> T,
+{
     let decoded = image::load_from_memory(image).map_err(|_| Problem::Unreadable)?;
     let size_px = at.size_px.unwrap_or([decoded.width(), decoded.height()]);
-    let decoded = reduced_to(decoded, CENTER_SIDE);
+    // A long strip is reduced less, to keep [MIN_SIDE] pixels across its short side.
+    let (short, long) = (
+        decoded.width().min(decoded.height()).max(1),
+        decoded.width().max(decoded.height()),
+    );
+    let side = (MIN_SIDE as u64 * long as u64).div_ceil(short as u64);
+    let side = side.clamp(CENTER_SIDE as u64, MAX_DETECT_SIDE as u64) as u32;
+    let decoded = reduced_to(decoded, side);
     let (img, pad) = flatten(&decoded);
     drop(decoded);
     let (w, h) = (img.width() as usize, img.height() as usize);
     if w.min(h) < MIN_SIDE {
         return Err(Problem::TooSmall);
     }
-    let (fg, _) = foreground(&img)?;
-    let (_, regions) = regions(&fg, w, h, |_| Ok(()))?;
-    let b = panel_of(&regions, w, h)?.bbox;
     // The placement's pixels may be the image's at another size.
     let k = [
         size_px[0] as f32 / (img.width() - 2 * pad).max(1) as f32,
         size_px[1] as f32 / (img.height() - 2 * pad).max(1) as f32,
     ];
-    // Pixel b[0] spans b[0] to b[0] + 1: the box's middle.
-    let mid = [
-        (b[0] + b[2] + 1) as f32 / 2.0 - pad as f32,
-        (b[1] + b[3] + 1) as f32 / 2.0 - pad as f32,
-    ];
-    Ok(at.to_page.apply([mid[0] * k[0], mid[1] * k[1]]))
+    // A scale that isn't positive and finite reads as no resolution at all.
+    let mm = [at.mm_per_px[0] * k[0], at.mm_per_px[1] * k[1]];
+    if !mm.iter().all(|v| v.is_finite() && *v > 0.0) {
+        return Err(Problem::LowResolution { px_per_mm: 0.0 });
+    }
+    let (fg, _) = foreground(&img)?;
+    let (label, regions) = regions(&fg, w, h, |_| Ok(()))?;
+    let outer = panel_of(&regions, w, h)?;
+    let min_panel = (MIN_PANEL_AREA * (w * h) as f32) as usize;
+    let closed = outer.n as f32 >= SOLID_FILL * outer.box_area() as f32
+        || regions
+            .iter()
+            .any(|r| !r.fg && !r.border && r.within(outer.bbox) && r.box_area() >= min_panel);
+    let own = |x: usize, y: usize| std::ptr::eq(&regions[label[y * w + x] as usize], outer);
+    let found = read(outer.bbox, &own, closed);
+    let (to_page, pad) = (at.to_page, pad as f32);
+    let place = move |p: P2| to_page.apply([(p[0] - pad) * k[0], (p[1] - pad) * k[1]]);
+    Ok((found, place))
 }
 
 /// The shapes on a grayscale image at `px_per_mm`, in pixels, outlines traced within
@@ -3075,6 +3125,66 @@ mod evaluation;
 mod tests {
     use super::sample::*;
     use super::*;
+
+    fn png(img: &GrayImage) -> Vec<u8> {
+        let mut png = Vec::new();
+        img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        png
+    }
+
+    /// The left, top, right and bottom of `ring`.
+    fn bounds(ring: &[P2]) -> [f32; 4] {
+        ring.iter()
+            .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| {
+                [
+                    b[0].min(p[0]),
+                    b[1].min(p[1]),
+                    b[2].max(p[0]),
+                    b[3].max(p[1]),
+                ]
+            })
+    }
+
+    #[test]
+    fn a_drawings_edge_is_its_lines_outer_edge_when_the_line_closes() {
+        // A rectangle in 3 px lines, its top line broken by `gap` px.
+        let drawing = |gap: f32| {
+            png(&image(600, 400, |x, y| {
+                in_rect(x, y, [50.0, 50.0, 550.0, 350.0])
+                    && !in_rect(x, y, [53.0, 53.0, 547.0, 347.0])
+                    && !(y < 60.0 && x > 300.0 && x < 300.0 + gap)
+            }))
+        };
+        let at = Placement::image([0.25; 2]);
+        let ring = outline_points(&drawing(0.0), &at).unwrap();
+        assert_eq!(bounds(&ring), [12.5, 12.5, 137.5, 87.5]);
+        // Broken, it closes nothing in: no outline, as for [detect_with]; its box still
+        // has a middle.
+        let broken = drawing(4.0);
+        assert_eq!(outline_points(&broken, &at), Err(Problem::NoPanel));
+        assert_eq!(panel_center(&broken, &at), Ok([75.0, 50.0]));
+    }
+
+    #[test]
+    fn a_long_strip_is_large_enough_as_for_detection() {
+        let strip = |h: u32| {
+            png(&image(4096, h, |x, y| {
+                in_rect(x, y, [100.0, 50.0, 3996.0, h as f32 - 50.0])
+            }))
+        };
+        let at = Placement::image([0.25; 2]);
+        let b = bounds(&outline_points(&strip(300), &at).unwrap());
+        for (v, expected) in b.iter().zip([25.0, 12.5, 999.0, 62.5]) {
+            assert!((v - expected).abs() < 0.5, "{b:?}");
+        }
+        let c = panel_center(&strip(300), &at).unwrap();
+        assert!(
+            (c[0] - 512.0).abs() < 0.5 && (c[1] - 37.5).abs() < 0.5,
+            "{c:?}"
+        );
+        assert_eq!(outline_points(&strip(199), &at), Err(Problem::TooSmall));
+    }
 
     #[test]
     fn only_polygons_with_as_many_corners_are_the_same_shape() {

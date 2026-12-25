@@ -10,7 +10,7 @@ mod svg;
 pub use detect::{
     Choice, Dim, IMAGE_EXTENSIONS, MAX_DETECT_SIDE, MIN_HOLE_MM, MIN_PX_PER_MM, MIN_SIDE, Options,
     Placed, Problem, Shapes, Tolerance, detect_with, ellipse_of, group, group_exact, group_typed,
-    panel_center, rounded_rect_of,
+    outline_points, panel_center, rounded_rect_of,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use detect::{plate_png, sample_plate_png};
@@ -125,6 +125,42 @@ mod tests {
             panel_center(b"not a png", &Placement::image([0.25; 2])),
             Err(Problem::Unreadable)
         );
+        assert_eq!(
+            outline_points(b"not a png", &Placement::image([0.25; 2])),
+            Err(Problem::Unreadable)
+        );
+    }
+
+    #[test]
+    fn the_outer_shapes_edge_is_given_as_found() {
+        // The plate, from (50, 50) to (550, 350) px, at 0.25 mm/px; the image counted in
+        // twice its pixels gives the same place.
+        for (size_px, mm) in [(None, 0.25), (Some([1200, 800]), 0.125)] {
+            let at = Placement {
+                size_px,
+                ..Placement::image([mm; 2])
+            };
+            let ring = outline_points(&sample_plate_png(), &at).unwrap();
+            assert!(ring.len() >= 4);
+            let bound = |axis: usize, pick: fn(f32, f32) -> f32| {
+                ring.iter().map(|p| p[axis]).reduce(pick).unwrap()
+            };
+            let found = [
+                bound(0, f32::min),
+                bound(1, f32::min),
+                bound(0, f32::max),
+                bound(1, f32::max),
+            ];
+            for (v, expected) in found.iter().zip([12.5, 12.5, 137.5, 87.5]) {
+                assert!((v - expected).abs() < 0.3, "{found:?}");
+            }
+            // Clockwise on the image (y down), its holes left out: the plate's area.
+            let area: f32 = (0..ring.len())
+                .map(|i| (ring[i], ring[(i + 1) % ring.len()]))
+                .map(|(a, b)| (a[0] * b[1] - b[0] * a[1]) / 2.0)
+                .sum();
+            assert!((area - 125.0 * 75.0).abs() < 100.0, "{area}");
+        }
     }
 
     #[test]
@@ -146,14 +182,20 @@ mod tests {
     #[test]
     fn a_scale_not_positive_and_finite_is_refused() {
         let low = Err(Problem::LowResolution { px_per_mm: 0.0 });
+        let none = Err(Problem::LowResolution { px_per_mm: 0.0 });
         for mm in [0.0, -0.25, f32::NAN, f32::INFINITY] {
-            assert_eq!(detect(&sample_plate_png(), &Placement::image([mm; 2])), low);
+            let at = Placement::image([mm; 2]);
+            assert_eq!(detect(&sample_plate_png(), &at), low);
+            assert_eq!(outline_points(&sample_plate_png(), &at).map(|_| ()), none);
+            assert_eq!(panel_center(&sample_plate_png(), &at).map(|_| ()), none);
         }
         let at = Placement {
             size_px: Some([0, 0]),
             ..Placement::image([0.25; 2])
         };
         assert_eq!(detect(&sample_plate_png(), &at), low);
+        assert_eq!(outline_points(&sample_plate_png(), &at).map(|_| ()), none);
+        assert_eq!(panel_center(&sample_plate_png(), &at).map(|_| ()), none);
     }
 
     #[test]
