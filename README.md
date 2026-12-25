@@ -14,7 +14,7 @@ as shapes (rectangles, rounded rectangles, circles, ellipses, polygons) in mm.
 ## Use
 
 ```toml
-shapes-detect = { git = "https://github.com/bzhmaddog/shapes-detect", tag = "v0.2.0" }
+shapes-detect = { git = "https://github.com/bzhmaddog/shapes-detect", tag = "v0.2.1" }
 ```
 
 ```rust
