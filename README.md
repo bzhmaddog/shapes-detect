@@ -44,6 +44,9 @@ let options = Options::default().with_tolerance(Tolerance::Fine);
 let shapes = detect_with(&image, &Placement::dpi(300.0), &options, &())?;
 ```
 
+`outline_points` gives the outer shape's edge as found on the image, before any shape is
+fitted to it: a list of points, to measure or fit something else on.
+
 `cargo run --release --example vectorize <image> <dpi> <out-stem> [tolerance]` does this
 and prints the choices; the tolerance is `coarse`, `fine`, `finest`, `ultra` or in mm.
 

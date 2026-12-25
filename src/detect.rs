@@ -2834,7 +2834,7 @@ fn panel_of(regions: &[Region], w: usize, h: usize) -> Result<&Region, Problem> 
         .ok_or(Problem::NoPanel)
 }
 
-/// Largest width or height of the image the panel is centered by (see [panel_center]):
+/// Largest width or height of the image the outer shape is found on (see [on_outer_shape]):
 /// quick enough to run at a click, a pixel under 0.15 mm across 300 mm.
 const CENTER_SIDE: u32 = 2048;
 
@@ -2843,6 +2843,35 @@ const CENTER_SIDE: u32 = 2048;
 /// plate), wherever it lies in the image. Read from any image: a scan, or a
 /// drawing as rendered.
 pub fn panel_center(image: &[u8], at: &Placement) -> Result<P2, Problem> {
+    on_outer_shape(image, at, |b, _| {
+        // Pixel b[0] spans b[0] to b[0] + 1: the box's middle.
+        [
+            (b[0] + b[2] + 1) as f32 / 2.0,
+            (b[1] + b[3] + 1) as f32 / 2.0,
+        ]
+    })
+    .map(|(mid, place)| place(mid))
+}
+
+/// The edge of the outer shape on `image` (a PNG or JPEG file), placed by `at`, as found,
+/// before any shape is fitted to it: the corners of its pixels' edges, in order round it,
+/// clockwise on the image. Found as [panel_center] finds it, on the image reduced likewise.
+pub fn outline_points(image: &[u8], at: &Placement) -> Result<Vec<P2>, Problem> {
+    on_outer_shape(image, at, |b, own| boundary(b, own))
+        .map(|(ring, place)| ring.iter().map(|p| place(p.map(|v| v as f32))).collect())
+}
+
+/// What `read` gives for the outer shape on `image`, from its box and which pixels are
+/// its own (on the image reduced to [CENTER_SIDE]), and what places a point of that
+/// reduced image as `at` says.
+fn on_outer_shape<T, R>(
+    image: &[u8],
+    at: &Placement,
+    read: R,
+) -> Result<(T, impl Fn(P2) -> P2 + use<T, R>), Problem>
+where
+    R: FnOnce([usize; 4], &dyn Fn(usize, usize) -> bool) -> T,
+{
     let decoded = image::load_from_memory(image).map_err(|_| Problem::Unreadable)?;
     let size_px = at.size_px.unwrap_or([decoded.width(), decoded.height()]);
     let decoded = reduced_to(decoded, CENTER_SIDE);
@@ -2853,19 +2882,18 @@ pub fn panel_center(image: &[u8], at: &Placement) -> Result<P2, Problem> {
         return Err(Problem::TooSmall);
     }
     let (fg, _) = foreground(&img)?;
-    let (_, regions) = regions(&fg, w, h, |_| Ok(()))?;
-    let b = panel_of(&regions, w, h)?.bbox;
+    let (label, regions) = regions(&fg, w, h, |_| Ok(()))?;
+    let outer = panel_of(&regions, w, h)?;
+    let own = |x: usize, y: usize| std::ptr::eq(&regions[label[y * w + x] as usize], outer);
+    let found = read(outer.bbox, &own);
     // The placement's pixels may be the image's at another size.
     let k = [
         size_px[0] as f32 / (img.width() - 2 * pad).max(1) as f32,
         size_px[1] as f32 / (img.height() - 2 * pad).max(1) as f32,
     ];
-    // Pixel b[0] spans b[0] to b[0] + 1: the box's middle.
-    let mid = [
-        (b[0] + b[2] + 1) as f32 / 2.0 - pad as f32,
-        (b[1] + b[3] + 1) as f32 / 2.0 - pad as f32,
-    ];
-    Ok(at.to_page.apply([mid[0] * k[0], mid[1] * k[1]]))
+    let (to_page, pad) = (at.to_page, pad as f32);
+    let place = move |p: P2| to_page.apply([(p[0] - pad) * k[0], (p[1] - pad) * k[1]]);
+    Ok((found, place))
 }
 
 /// The shapes on a grayscale image at `px_per_mm`, in pixels, outlines traced within
