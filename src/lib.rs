@@ -182,14 +182,20 @@ mod tests {
     #[test]
     fn a_scale_not_positive_and_finite_is_refused() {
         let low = Err(Problem::LowResolution { px_per_mm: 0.0 });
+        let none = Err(Problem::LowResolution { px_per_mm: 0.0 });
         for mm in [0.0, -0.25, f32::NAN, f32::INFINITY] {
-            assert_eq!(detect(&sample_plate_png(), &Placement::image([mm; 2])), low);
+            let at = Placement::image([mm; 2]);
+            assert_eq!(detect(&sample_plate_png(), &at), low);
+            assert_eq!(outline_points(&sample_plate_png(), &at).map(|_| ()), none);
+            assert_eq!(panel_center(&sample_plate_png(), &at).map(|_| ()), none);
         }
         let at = Placement {
             size_px: Some([0, 0]),
             ..Placement::image([0.25; 2])
         };
         assert_eq!(detect(&sample_plate_png(), &at), low);
+        assert_eq!(outline_points(&sample_plate_png(), &at).map(|_| ()), none);
+        assert_eq!(panel_center(&sample_plate_png(), &at).map(|_| ()), none);
     }
 
     #[test]
