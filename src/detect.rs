@@ -50,6 +50,10 @@ const SPECK_RADIUS: usize = 2;
 /// its edge a sharp step to the plate, where a white area of the artwork fades into light
 /// gray.
 const EDGE_CONTRAST: f32 = 35.0;
+/// As [EDGE_CONTRAST], for a region that is a circle: the artwork's light areas are seldom
+/// round, so a hole edged by a light line, or cut through a light part of it, needs less;
+/// a round highlight fading into the artwork still has less than this.
+const ROUND_EDGE_CONTRAST: f32 = 22.0;
 /// Width of the band around a hole whose tone [EDGE_CONTRAST] measures, in pixels.
 const EDGE_BAND: usize = 3;
 /// On plain paper, a hole joined to a white area of the artwork beside it is the circle
@@ -2950,7 +2954,13 @@ fn detect_gray_with(
         // a hole joined to one is the circle cut.
         if let Some(paper) = paper {
             let tone = edge_tone(img.as_raw(), &fg, &label, w, b, i as u32, paper);
-            if (paper as f32 - tone).abs() < EDGE_CONTRAST {
+            let contrast = (paper as f32 - tone).abs();
+            let round = || {
+                fit(b, in_hole).is_some_and(
+                    |f| matches!(f.fit, Fit::Ellipse { size } if (size[0] - size[1]).abs() < 1.0),
+                )
+            };
+            if contrast < ROUND_EDGE_CONTRAST || contrast < EDGE_CONTRAST && !round() {
                 continue;
             }
             // Specks of the panel's tone within it (dust) are of it, as for a fit.
@@ -4005,6 +4015,33 @@ mod tests {
         for (h, &(cx, cy, _)) in found.holes.iter().zip(&holes) {
             assert!(close(h.center[0], cx, 1.0) && close(h.center[1], cy, 1.0));
         }
+    }
+
+    /// A round hole edged by a light line, in a panel printed with artwork on plain paper:
+    /// a hole, though its edge is fainter than [EDGE_CONTRAST].
+    #[test]
+    fn a_round_hole_with_a_light_edge_on_plain_paper_is_found() {
+        let img = GrayImage::from_fn(500, 300, |x, y| {
+            let (x, y) = (x as f32 + 0.5, y as f32 + 0.5);
+            let on_panel = (50.0..450.0).contains(&x) && (50.0..250.0).contains(&y);
+            let d = (x - 200.0).hypot(y - 150.0);
+            if !on_panel || d < 40.0 {
+                return image::Luma([255]);
+            }
+            if d < 46.0 {
+                return image::Luma([228]);
+            }
+            image::Luma([(20.0 + 200.0 * (x - 50.0) / 400.0) as u8])
+        });
+        assert!(otsu(img.as_raw()).1 < MIN_SEPARABILITY);
+        let found = detect_gray(&img, 4.0).unwrap();
+        assert_eq!(found.holes.len(), 1, "{:?}", found.holes);
+        let h = &found.holes[0];
+        assert!(close(h.center[0], 200.0, 1.0) && close(h.center[1], 150.0, 1.0));
+        assert!(
+            matches!(h.fit, Fit::Ellipse { size } if close(size[0], 80.0, 2.0)),
+            "{h:?}"
+        );
     }
 
     /// A near-round ellipse hole (106 × 100 px) in a panel printed with artwork, on plain

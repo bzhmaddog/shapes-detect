@@ -1,6 +1,6 @@
 [package]
 name = "shapes-detect"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 license = "MIT"
 description = "Finds a panel's outline and holes on an image (a scan, photo or drawing), in mm"
